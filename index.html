@@ -1,0 +1,2356 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Helium · 3D Composer Studio (iOS)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <meta name="theme-color" content="#070412" />
+  <meta name="apple-mobile-web-app-title" content="Helium Studio" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #090812;
+      --content: #090812;
+      --card: #131122;
+      --sidebar: #131122;
+      --border: #2a2545;
+      --card-border: #2a2545;
+      --foreground: #f4f2ff;
+      --muted-foreground: #9e96bf;
+      --placeholder: #6e678c;
+      --primary: #22d3ee;
+      --primary-foreground: #05131a;
+      --secondary: #1e1a36;
+      --secondary-foreground: #e5e1f7;
+      --accent: #f472b6;
+      --link: #38bdf8;
+      --success: #4ade80;
+      --warning: #fbbf24;
+      --error: #f43f5e;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background-color: var(--background);
+      color: var(--foreground);
+    }
+  </style>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      overscroll-behavior-y: contain;
+    }
+    .safe-pb { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+    .safe-pt { padding-top: max(0.5rem, env(safe-area-inset-top)); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes pulseRing {
+      0% { transform: scale(1); opacity: 0.7; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+    .pulse-ring {
+      animation: pulseRing 1.25s cubic-bezier(0.2, 0.7, 0.2, 1) infinite;
+    }
+    .stage-fs {
+      position: fixed !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+      z-index: 40 !important;
+      height: auto !important;
+      border-radius: 0 !important;
+      border: none !important;
+    }
+    .canvas-shadow {
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-full">
+  <div id="app" class="max-w-2xl mx-auto px-3 safe-pt pb-28 space-y-3">
+
+    <!-- Top Compact Bar -->
+    <header class="flex items-center justify-between gap-2 py-1.5 border-b border-[var(--border)]">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="inline-flex h-2.5 w-2.5 rounded-full bg-[var(--primary)] shrink-0" id="headerDot"></span>
+        <div class="min-w-0">
+          <h1 class="text-sm font-semibold tracking-tight leading-tight truncate">Helium · 3D Studio</h1>
+          <p class="text-xs text-[var(--muted-foreground)] leading-tight font-mono tabular-nums truncate" id="sessionSummary">D minor · 122 BPM · disco</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnAudioBadge" type="button" class="px-2 py-1 rounded-full text-xs font-mono border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] active:scale-95 transition">
+          OFF
+        </button>
+        <button id="btnFullscreen" type="button" title="Modo Projeção" class="px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] active:scale-95 transition">
+          Tela
+        </button>
+      </div>
+    </header>
+
+    <!-- 3D Neon Tunnel Stage -->
+    <section id="stageWrap" class="relative w-full h-[250px] sm:h-[300px] rounded-2xl overflow-hidden border border-[var(--border)] bg-[#06060d] select-none touch-manipulation">
+      <canvas id="visualizer" class="block w-full h-full"></canvas>
+
+      <!-- Stage Top Overlay -->
+      <div class="absolute top-2.5 left-2.5 right-2.5 flex items-start justify-between gap-2 pointer-events-none">
+        <div class="bg-black/55 backdrop-blur-sm border border-white/15 rounded-xl px-2.5 py-1.5 min-w-0">
+          <div class="flex items-center gap-1.5" id="beatDots">
+            <span class="w-1.5 h-1.5 rounded-full bg-white/30"></span>
+            <span class="w-1.5 h-1.5 rounded-full bg-white/30"></span>
+            <span class="w-1.5 h-1.5 rounded-full bg-white/30"></span>
+            <span class="w-1.5 h-1.5 rounded-full bg-white/30"></span>
+            <span id="stageChord" class="ml-1 text-xs font-mono font-semibold text-[#67e8f9] canvas-shadow">Dm7</span>
+          </div>
+          <div id="stageProg" class="text-xs font-mono text-white/70 truncate">Dm7 · Dm7 · Fmaj7 · G</div>
+        </div>
+
+        <div class="flex items-center gap-1.5 pointer-events-auto">
+          <button id="btnToggleStreamOverlay" type="button" class="px-2 py-1 rounded-lg text-xs font-mono bg-black/55 text-white/90 border border-white/15 backdrop-blur-sm active:scale-95">
+            JSON
+          </button>
+          <button id="btnExitFs" type="button" class="hidden px-2.5 py-1 rounded-lg text-xs font-medium bg-black/65 text-white border border-white/20 backdrop-blur-sm active:scale-95">
+            Sair
+          </button>
+        </div>
+      </div>
+
+      <!-- Mini JSON_STREAM Overlay inside Stage -->
+      <div id="stageJsonOverlay" class="absolute left-2.5 right-2.5 bottom-11 pointer-events-none space-y-1 overflow-hidden max-h-[82px]"></div>
+
+      <!-- Stage Bottom Pill -->
+      <div class="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/65 border border-white/15 backdrop-blur-md rounded-full px-3 py-1 pointer-events-auto">
+        <span id="stageStatusDot" class="w-2 h-2 rounded-full bg-white/40"></span>
+        <span id="stageStatusText" class="text-xs font-mono text-white/90 whitespace-nowrap">Toque em Tocar para desbloquear áudio</span>
+      </div>
+    </section>
+
+    <!-- Live Transcript & Tool Feedback Banner -->
+    <section id="voiceBanner" class="rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2.5 space-y-1">
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <span class="font-medium text-[var(--muted-foreground)] flex items-center gap-1.5">
+          <span id="micDot" class="w-2 h-2 rounded-full bg-[var(--muted-foreground)]"></span>
+          <span id="micStateLabel">Voz pronta · sem interromper o áudio</span>
+        </span>
+        <span id="micMeterVal" class="font-mono tabular-nums text-[var(--muted-foreground)]">—</span>
+      </div>
+      <!-- Thin live mic input bar -->
+      <div class="w-full h-1.5 rounded-full bg-[var(--background)] overflow-hidden">
+        <div id="micMeterBar" class="h-full w-0 bg-[var(--primary)] transition-[width] duration-75 rounded-full"></div>
+      </div>
+      <div id="liveTranscript" class="text-xs text-[var(--foreground)] font-medium min-h-[1.25rem]">
+        Diga ex.: "acordes disco", "órgão phaser", "coloca baixo", "128 bpm" ou cantarole uma melodia.
+      </div>
+      <div id="lastIntentLine" class="text-xs font-mono text-[var(--accent)] truncate hidden"></div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="flex gap-1.5 overflow-x-auto no-scrollbar border-b border-[var(--border)] pb-2" role="tablist">
+      <button type="button" data-tab="jam" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap bg-[var(--primary)] text-[var(--primary-foreground)]">
+        Estúdio &amp; Voz
+      </button>
+      <button type="button" data-tab="stream" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)]">
+        JSON_STREAM <span id="streamCount" class="ml-1 font-mono opacity-75">0</span>
+      </button>
+      <button type="button" data-tab="ios" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)]">
+        Compat. iOS <span id="iosBadgeDot" class="inline-block w-1.5 h-1.5 rounded-full bg-[var(--warning)] ml-1 align-middle"></span>
+      </button>
+    </nav>
+
+    <!-- TAB: JAM / STUDIO -->
+    <main id="tab-jam" class="tab-panel space-y-3">
+
+      <!-- Quick Voice/Intent Prompt Input -->
+      <form id="cmdForm" class="flex items-center gap-2">
+        <input
+          id="cmdInput"
+          type="text"
+          autocomplete="off"
+          placeholder="Digite ou fale um comando (ex: órgão phaser, baixo acid)..."
+          class="flex-1 min-w-0 px-3 py-2.5 rounded-xl text-xs bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]"
+        />
+        <button type="submit" class="px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] shrink-0 active:scale-95 transition">
+          Enviar
+        </button>
+      </form>
+
+      <!-- Quick Chips -->
+      <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1" id="quickChips">
+        <button type="button" data-cmd="Quero acordes disco" class="chip px-2.5 py-1.5 rounded-full text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] whitespace-nowrap active:scale-95">Acordes disco</button>
+        <button type="button" data-cmd="Muda para órgão com phaser" class="chip px-2.5 py-1.5 rounded-full text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] whitespace-nowrap active:scale-95">Órgão phaser</button>
+        <button type="button" data-cmd="Coloca uma linha de baixo oitavado" class="chip px-2.5 py-1.5 rounded-full text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] whitespace-nowrap active:scale-95">Baixo oitavado</button>
+        <button type="button" data-cmd="Adiciona um arpejador brilhante por cima" class="chip px-2.5 py-1.5 rounded-full text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] whitespace-nowrap active:scale-95">Arpejador</button>
+        <button type="button" data-cmd="Adiciona bateria disco" class="chip px-2.5 py-1.5 rounded-full text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] whitespace-nowrap active:scale-95">Bateria 4/4</button>
+        <button type="button" data-cmd="Acelera para 128 bpm" class="chip px-2.5 py-1.5 rounded-full text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] whitespace-nowrap active:scale-95">128 BPM</button>
+        <button type="button" data-cmd="Coloca uma melodia lead" class="chip px-2.5 py-1.5 rounded-full text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] whitespace-nowrap active:scale-95">Melodia lead</button>
+        <button type="button" data-cmd="Ficou massa demais!" class="chip px-2.5 py-1.5 rounded-full text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] whitespace-nowrap active:scale-95">"Ficou massa!"</button>
+      </div>
+
+      <!-- Compact Tracks & Patch Strip -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="tracksGrid"></div>
+
+      <!-- Tempo, Filter & Style Strip -->
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span class="font-medium text-[var(--muted-foreground)]">Estilo</span>
+          <div class="flex gap-1.5">
+            <button type="button" data-style="disco" class="style-btn px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border)]">Disco</button>
+            <button type="button" data-style="house" class="style-btn px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border)]">House</button>
+            <button type="button" data-style="funk" class="style-btn px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border)]">Funk</button>
+            <button type="button" data-style="techno" class="style-btn px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border)]">Techno</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <label class="space-y-1 min-w-0">
+            <div class="flex justify-between text-[var(--muted-foreground)]">
+              <span>Tempo</span>
+              <span id="bpmVal" class="font-mono tabular-nums text-[var(--foreground)]">122 BPM</span>
+            </div>
+            <input id="bpmSlider" type="range" min="90" max="140" value="122" class="w-full accent-[var(--primary)]" />
+          </label>
+          <label class="space-y-1 min-w-0">
+            <div class="flex justify-between text-[var(--muted-foreground)]">
+              <span>Filtro Master</span>
+              <span id="filterVal" class="font-mono tabular-nums text-[var(--foreground)]">100%</span>
+            </div>
+            <input id="filterSlider" type="range" min="15" max="100" value="100" class="w-full accent-[var(--primary)]" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Chord Progression Presets -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs">
+        <span class="text-[var(--muted-foreground)] shrink-0 mr-1">Progressão:</span>
+        <button type="button" data-prog="demo" class="prog-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] whitespace-nowrap font-mono">Dm7→Fmaj7→G</button>
+        <button type="button" data-prog="soul" class="prog-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] whitespace-nowrap font-mono">Am7→Dm7→G7→Cmaj7</button>
+        <button type="button" data-prog="night" class="prog-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] whitespace-nowrap font-mono">Em7→C→D→Bm7</button>
+      </div>
+    </main>
+
+    <!-- TAB: JSON_STREAM -->
+    <section id="tab-stream" class="tab-panel hidden space-y-2">
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <span class="text-[var(--muted-foreground)]">Eventos em tempo real (transcrição, intenções e notas)</span>
+        <button id="btnClearStream" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] active:scale-95">Limpar</button>
+      </div>
+      <div id="streamList" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-2.5 space-y-2 font-mono text-xs max-h-[380px] overflow-y-auto"></div>
+    </section>
+
+    <!-- TAB: IOS COMPATIBILITY & DIAGNOSTICS -->
+    <section id="tab-ios" class="tab-panel hidden space-y-3">
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Diagnóstico de Áudio &amp; Microfone (iOS)</h2>
+          <button id="btnRunDiag" type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] active:scale-95">
+            Testar novamente
+          </button>
+        </div>
+        <div id="diagGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+      </div>
+
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 space-y-2.5 text-xs">
+        <h3 class="font-semibold">Configurações de Sessão iOS</h3>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label class="text-[var(--muted-foreground)]" for="audioSessionMode">AudioSession durante voz</label>
+          <select id="audioSessionMode" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] text-xs">
+            <option value="play-and-record">play-and-record (simultâneo)</option>
+            <option value="playback">playback (mantém volume máx.)</option>
+            <option value="auto">auto (padrão Safari)</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label class="text-[var(--muted-foreground)]" for="speechLang">Idioma da voz</label>
+          <select id="speechLang" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] text-xs">
+            <option value="pt-BR">Português (Brasil)</option>
+            <option value="en-US">English (US)</option>
+          </select>
+        </div>
+        <label class="flex items-center justify-between gap-2 cursor-pointer">
+          <span class="text-[var(--muted-foreground)]">Cancelamento de eco no microfone (ideal sem fones)</span>
+          <input id="echoToggle" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4" />
+        </label>
+        <label class="flex items-center justify-between gap-2 cursor-pointer">
+          <span class="text-[var(--muted-foreground)]">Auto-reiniciar SpeechRecognition (fix WebKit)</span>
+          <input id="autoRestartToggle" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4" />
+        </label>
+        <label class="flex items-center justify-between gap-2 cursor-pointer">
+          <span class="text-[var(--muted-foreground)]">Compensar queda de volume iOS (+4 dB com mic)</span>
+          <input id="micGainCompToggle" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4" />
+        </label>
+        <div class="flex gap-2 pt-1">
+          <button id="btnProbeMic" type="button" class="flex-1 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-medium active:scale-95">
+            Testar permissão Mic
+          </button>
+          <button id="btnRecoverAudio" type="button" class="flex-1 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-medium active:scale-95">
+            Reativar áudio
+          </button>
+        </div>
+        <button id="btnCopyDiag" type="button" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-medium active:scale-95">
+          Copiar diagnóstico completo
+        </button>
+      </div>
+
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 space-y-1.5 text-xs text-[var(--muted-foreground)] leading-relaxed">
+        <p class="font-semibold text-[var(--foreground)]">Se aparecer "API não suportada" no iPhone:</p>
+        <p>• <strong>Modo de Isolamento (Lockdown Mode):</strong> em <em>Ajustes → Privacidade e Segurança → Modo de Isolamento</em>, o Safari desativa Web Audio e WebRTC. Quando isso ocorre, este estúdio ativa automaticamente o <strong>motor WAV de reserva</strong> para você ainda ouvir o som.</p>
+        <p>• <strong>Visualizador embutido (iframe/WebView):</strong> alguns apps removem <code>AudioContext</code>, <code>SpeechRecognition</code> e microfone dentro do preview. Abrir o HTML em <strong>HTTPS direto no Safari</strong> libera todos os recursos.</p>
+        <p>• <strong>AirPods Pro 3 / Bluetooth:</strong> ao ligar <strong>Voz</strong> ou <strong>Cantarolar</strong>, o iOS muda temporariamente o Bluetooth para modo <em>mãos-livres</em> (mic + áudio simultâneos). Ao desligar o mic, o estúdio volta para <code>playback</code> para restaurar o áudio estéreo.</p>
+        <p>• <strong>Chave Silencioso:</strong> no Safari (iOS 16.4+), <code>navigator.audioSession.type = 'playback'</code> permite tocar mesmo no silencioso.</p>
+        <p>• <strong>Sem HTML5 &lt;audio&gt; no modo principal:</strong> quando <code>AudioContext</code> está disponível, 100% do som sai por Web Audio puro para não travar o <code>SpeechRecognition</code>.</p>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Sticky Bottom Voice-First Transport Dock -->
+  <div id="bottomDock" class="fixed bottom-0 left-0 right-0 z-50 bg-[var(--card)]/95 backdrop-blur-md border-t border-[var(--border)] safe-pb">
+    <div class="max-w-2xl mx-auto px-3 pt-2.5 flex items-center justify-between gap-2.5">
+      <button id="btnPlay" type="button" class="flex-1 h-12 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 bg-[var(--primary)] text-[var(--primary-foreground)] active:scale-[0.98] transition">
+        <span id="playIcon">▶</span>
+        <span id="playLabel">Tocar</span>
+      </button>
+
+      <div class="relative flex-[1.25]">
+        <span id="voicePulse" class="hidden pulse-ring absolute inset-0 rounded-2xl bg-[var(--error)]/45 pointer-events-none"></span>
+        <button id="btnVoice" type="button" class="relative w-full h-12 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] active:scale-[0.98] transition">
+          <span>🎙</span>
+          <span id="voiceLabel">Voz</span>
+        </button>
+      </div>
+
+      <button id="btnHum" type="button" class="flex-1 h-12 rounded-2xl font-semibold text-sm flex items-center justify-center gap-1.5 border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] active:scale-[0.98] transition">
+        <span>🎵</span>
+        <span id="humLabel">Cantarolar</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =====================================================================
+       * 1. STATE & MUSIC THEORY
+       * =================================================================== */
+      const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+      const midiToFreq = (m) => 440 * Math.pow(2, (m - 69) / 12);
+      const midiToName = (m) => NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+      const freqToMidi = (f) => 69 + 12 * Math.log2(f / 440);
+
+      const PROGRESSIONS = {
+        demo: {
+          key: 'D minor', rootPc: 2, scale: [0, 2, 3, 5, 7, 9, 10],
+          chords: [
+            { name: 'Dm7',   root: 50, notes: [53, 57, 60, 64] },
+            { name: 'Dm7',   root: 50, notes: [53, 57, 60, 64] },
+            { name: 'Fmaj7', root: 53, notes: [57, 60, 64, 69] },
+            { name: 'G',     root: 55, notes: [55, 59, 62, 67] }
+          ]
+        },
+        soul: {
+          key: 'A minor', rootPc: 9, scale: [0, 2, 3, 5, 7, 9, 10],
+          chords: [
+            { name: 'Am7',   root: 45, notes: [52, 55, 57, 60] },
+            { name: 'Dm7',   root: 50, notes: [53, 57, 60, 62] },
+            { name: 'G7',    root: 55, notes: [53, 55, 59, 62] },
+            { name: 'Cmaj7', root: 48, notes: [52, 55, 59, 64] }
+          ]
+        },
+        night: {
+          key: 'E minor', rootPc: 4, scale: [0, 2, 3, 5, 7, 9, 10],
+          chords: [
+            { name: 'Em7', root: 52, notes: [55, 59, 62, 67] },
+            { name: 'C',   root: 48, notes: [55, 60, 64, 67] },
+            { name: 'D',   root: 50, notes: [54, 57, 62, 66] },
+            { name: 'Bm7', root: 47, notes: [54, 57, 59, 62] }
+          ]
+        }
+      };
+
+      const STYLE_PALETTES = {
+        disco:  { bg: '#070412', ring: '#ff2bd6', ring2: '#38bdf8', lane: '#22d3ee', gold: '#fbbf24', core: '#f472b6' },
+        house:  { bg: '#040817', ring: '#38bdf8', ring2: '#818cf8', lane: '#2dd4bf', gold: '#a78bfa', core: '#60a5fa' },
+        funk:   { bg: '#110608', ring: '#fb923c', ring2: '#f43f5e', lane: '#2dd4bf', gold: '#fde047', core: '#fb7185' },
+        techno: { bg: '#03080c', ring: '#06b6d4', ring2: '#e2e8f0', lane: '#22d3ee', gold: '#38bdf8', core: '#f8fafc' }
+      };
+
+      const DEFAULT_TOPLINE = [
+        { step: 0,  midi: 69, durSteps: 4, beat: '1/4', hz: 440.0 },
+        { step: 6,  midi: 67, durSteps: 2, beat: '1/8', hz: 392.0 },
+        { step: 8,  midi: 65, durSteps: 4, beat: '1/4', hz: 349.2 },
+        { step: 14, midi: 64, durSteps: 2, beat: '1/8', hz: 329.6 }
+      ];
+
+      const session = {
+        isPlaying: false,
+        style: 'disco',
+        bpm: 122,
+        progId: 'demo',
+        filterPct: 100,
+        startClock: performance.now(),
+        tracks: {
+          drums:   { label: 'Bateria',   on: true,  patch: '4on4',    patches: ['4on4', 'funk', 'minimal'] },
+          chords:  { label: 'Acordes',   on: true,  patch: 'disco',   patches: ['disco', 'organ', 'piano', 'pad'] },
+          bass:    { label: 'Baixo',     on: true,  patch: 'octave',  patches: ['octave', 'acid', 'deep'] },
+          arp:     { label: 'Arpejador', on: false, patch: 'sparkle', patches: ['sparkle', 'pulse'] },
+          topLine: { label: 'Melodia',   on: false, patch: 'lead',    patches: ['lead', 'bell'] },
+          fx:      { label: 'Phaser FX', on: false, patch: 'sweep',   patches: ['sweep', 'echo'] }
+        },
+        topLineNotes: DEFAULT_TOPLINE.map(n => ({ ...n })),
+        stream: [],
+        iosRecoveries: 0,
+        lastError: null
+      };
+
+      /* =====================================================================
+       * 2. iOS AUDIO SESSION & WEB AUDIO ENGINE (NO HTML5 <audio>)
+       * =================================================================== */
+      let audioCtx = null;
+      let masterGain = null;
+      let masterFilter = null;
+      let compressor = null;
+      let analyser = null;
+      let phaserInput = null;
+      let phaserMix = null;
+      let phaserLfo = null;
+      let noiseBuffer = null;
+      let timeDomainData = null;
+
+      let schedulerTimer = null;
+      let nextNoteTime = 0;
+      let currentStep = 0; // 0..63 (4 bars * 16 sixteenths)
+      let visualEvents = []; // { time, type, track, lane, pitch, dur }
+      let lastDrawnBar = 0;
+      let lastDrawnBeat = 0;
+      let kickEnergy = 0;
+      let chordEnergy = 0;
+      let snareEnergy = 0;
+      let currentChordName = 'Dm7';
+
+      // Mic / Voice / Hum states
+      let voiceWanted = false;
+      let voiceActive = false;
+      let recognition = null;
+      let voiceRestartTimer = null;
+      let voiceRapidErrors = 0;
+      let lastVoiceStartTs = 0;
+
+      let humActive = false;
+      let humStream = null;
+      let humSource = null;
+      let humAnalyser = null;
+      let humBuf = null;
+      let humRaf = null;
+      let humLastStableMidi = null;
+      let humNoteStart = 0;
+      let humBufferCount = 0;
+      let humFirstCaptured = false;
+      let humOfflineStep = -2;
+      let micRms = 0;
+
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+      const isInApp = /FBAN|FBAV|Instagram|Line|Twitter|MicroMessenger|wv\)/i.test(navigator.userAgent);
+
+      const getEl = (id) => document.getElementById(id);
+
+      function setAudioSessionType(type) {
+        try {
+          if (navigator.audioSession && 'type' in navigator.audioSession) {
+            navigator.audioSession.type = type;
+            return navigator.audioSession.type;
+          }
+        } catch (err) {
+          session.lastError = `audioSession: ${err.message}`;
+        }
+        return null;
+      }
+
+      function syncAudioSessionForMic() {
+        const micBusy = voiceWanted || humActive;
+        const pref = getEl('audioSessionMode').value;
+        if (micBusy) {
+          setAudioSessionType(pref);
+        } else {
+          // Kick back to playback so iOS restores full speaker/headphone EQ
+          setAudioSessionType('playback');
+        }
+        updateMasterGainForMic();
+        updateAudioBadge();
+      }
+
+      function updateMasterGainForMic() {
+        if (!masterGain || !audioCtx) return;
+        const micBusy = voiceWanted || humActive;
+        const comp = getEl('micGainCompToggle').checked;
+        // Compensate gentle iOS HFP/play-and-record ducking without clipping (compressor protects peaks)
+        const target = (micBusy && comp) ? 0.92 : 0.68;
+        try {
+          masterGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.08);
+        } catch (_) {}
+      }
+
+      function createNoiseBuffer(ctx) {
+        const buffer = ctx.createBuffer(1, ctx.sampleRate * 1.2, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        return buffer;
+      }
+
+      function buildPhaser(ctx, dest) {
+        const input = ctx.createGain();
+        const wet = ctx.createGain();
+        wet.gain.value = 0.0;
+        const dry = ctx.createGain();
+        dry.gain.value = 1.0;
+
+        const stages = [];
+        let prev = input;
+        const freqs = [320, 680, 1280, 2400];
+        for (const f of freqs) {
+          const ap = ctx.createBiquadFilter();
+          ap.type = 'allpass';
+          ap.frequency.value = f;
+          ap.Q.value = 0.85;
+          prev.connect(ap);
+          prev = ap;
+          stages.push(ap);
+        }
+        const fb = ctx.createGain();
+        fb.gain.value = 0.35;
+        prev.connect(fb);
+        fb.connect(stages[0]);
+
+        input.connect(dry);
+        dry.connect(dest);
+        prev.connect(wet);
+        wet.connect(dest);
+
+        const lfo = ctx.createOscillator();
+        lfo.frequency.value = 0.42;
+        const lfoGain = ctx.createGain();
+        lfoGain.gain.value = 520;
+        lfo.connect(lfoGain);
+        for (const s of stages) lfoGain.connect(s.frequency);
+        lfo.start();
+
+        phaserInput = input;
+        phaserMix = wet;
+        phaserLfo = lfo;
+      }
+
+      let engineMode = 'pending'; // 'webaudio' | 'pcm-fallback' | 'pending'
+      let pcmAudio = null;
+      let pcmBlobUrl = null;
+      let pcmStartMs = 0;
+      let pcmRebuildTimer = null;
+      let audioFallbackReason = '';
+      let pcmLastVisStep = -1;
+
+      function encodeWav16(samples, sr) {
+        const len = samples.length;
+        const buf = new ArrayBuffer(44 + len * 2);
+        const view = new DataView(buf);
+        const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + len * 2, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sr, true);
+        view.setUint32(28, sr * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, len * 2, true);
+        for (let i = 0; i < len; i++) {
+          const s = Math.max(-1, Math.min(1, samples[i]));
+          view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        }
+        return buf;
+      }
+
+      function renderPcmLoopUrl() {
+        const sr = 16000;
+        const stepDur = 60.0 / session.bpm / 4.0;
+        const totalSteps = 64;
+        const totalSamples = Math.floor(totalSteps * stepDur * sr);
+        const out = new Float32Array(totalSamples);
+        const prog = PROGRESSIONS[session.progId] || PROGRESSIONS.demo;
+        const twoPi = Math.PI * 2;
+
+        const addKick = (startSmp) => {
+          const n = Math.min(totalSamples - startSmp, Math.floor(sr * 0.24));
+          let ph = 0;
+          const punch = session.style === 'techno' ? 165 : 140;
+          for (let i = 0; i < n; i++) {
+            const t = i / sr;
+            const f = 42 + (punch - 42) * Math.exp(-t * 28);
+            ph += (twoPi * f) / sr;
+            out[startSmp + i] += Math.sin(ph) * Math.exp(-t * 14) * 0.55;
+          }
+        };
+        const addClap = (startSmp) => {
+          const n = Math.min(totalSamples - startSmp, Math.floor(sr * 0.12));
+          for (let i = 0; i < n; i++) {
+            const t = i / sr;
+            out[startSmp + i] += (Math.random() * 2 - 1) * Math.exp(-t * 32) * 0.22;
+          }
+        };
+        const addHat = (startSmp, open) => {
+          const dur = open ? 0.11 : 0.032;
+          const n = Math.min(totalSamples - startSmp, Math.floor(sr * dur));
+          let prev = 0;
+          for (let i = 0; i < n; i++) {
+            const t = i / sr;
+            const rnd = Math.random() * 2 - 1;
+            const hp = rnd - prev * 0.85;
+            prev = rnd;
+            out[startSmp + i] += hp * Math.exp(-t * (open ? 22 : 90)) * (open ? 0.08 : 0.045);
+          }
+        };
+        const addTone = (startSmp, durSec, freq, amp, type) => {
+          const n = Math.min(totalSamples - startSmp, Math.floor(sr * durSec));
+          let ph = 0;
+          for (let i = 0; i < n; i++) {
+            const t = i / sr;
+            ph += (twoPi * freq) / sr;
+            const env = Math.min(1, t / 0.008) * Math.exp(-t / Math.max(0.06, durSec * 0.65));
+            let s = 0;
+            if (type === 'saw') {
+              const frac = (ph / twoPi) % 1;
+              s = frac * 2 - 1;
+            } else if (type === 'tri') {
+              const frac = (ph / twoPi) % 1;
+              s = 1 - 4 * Math.abs(frac - 0.5);
+            } else if (type === 'organ') {
+              s = Math.sin(ph) * 0.65 + Math.sin(ph * 2) * 0.25 + Math.sin(ph * 3) * 0.12;
+              s *= 0.82 + 0.18 * Math.sin(twoPi * 3.5 * (startSmp + i) / sr);
+            } else {
+              s = Math.sin(ph);
+            }
+            out[startSmp + i] += s * env * amp;
+          }
+        };
+
+        for (let step = 0; step < totalSteps; step++) {
+          const bar = Math.floor(step / 16) % 4;
+          const stepInBar = step % 16;
+          const chord = prog.chords[bar];
+          const s0 = Math.floor(step * stepDur * sr);
+
+          if (session.tracks.drums.on) {
+            const pat = session.tracks.drums.patch;
+            if ((pat === '4on4' || pat === 'minimal') && stepInBar % 4 === 0) addKick(s0);
+            if (pat === 'funk' && (stepInBar === 0 || stepInBar === 6 || stepInBar === 10 || stepInBar === 12)) addKick(s0);
+            if ((stepInBar === 4 || stepInBar === 12) && (pat !== 'minimal' || bar % 2 === 1)) addClap(s0);
+            if (stepInBar % 4 === 2) addHat(s0, true);
+            else if (pat !== 'minimal' && stepInBar % 2 === 0) addHat(s0, false);
+          }
+
+          if (session.tracks.chords.on) {
+            const p = session.tracks.chords.patch;
+            const hit = (session.style === 'disco' || session.style === 'funk')
+              ? (stepInBar === 0 || stepInBar === 6 || stepInBar === 10 || (p === 'pad' && stepInBar === 8))
+              : session.style === 'house'
+                ? (stepInBar === 0 || stepInBar === 3 || stepInBar === 6 || stepInBar === 12)
+                : (stepInBar === 0);
+            if (hit) {
+              const dur = stepDur * (p === 'pad' ? 6.5 : session.style === 'techno' ? 9 : 2.5);
+              const tType = p === 'organ' ? 'organ' : p === 'piano' ? 'tri' : 'saw';
+              chord.notes.forEach(m => addTone(s0, dur, midiToFreq(m), p === 'organ' ? 0.065 : 0.055, tType));
+            }
+          }
+
+          if (session.tracks.bass.on) {
+            const p = session.tracks.bass.patch;
+            const r = chord.root - 12;
+            if (p === 'octave' && stepInBar % 2 === 0) {
+              addTone(s0, stepDur * 1.4, midiToFreq(r + (stepInBar % 4 === 2 ? 12 : 0)), 0.2, 'saw');
+            } else if (p === 'acid') {
+              const pat = [0, -1, 0, 12, 0, -1, 7, 10, 0, -1, 12, 0, 3, -1, 5, 7];
+              if (pat[stepInBar] >= 0) addTone(s0, stepDur * 1.1, midiToFreq(r + pat[stepInBar]), 0.18, 'saw');
+            } else if (stepInBar === 0 || stepInBar === 6 || stepInBar === 10 || stepInBar === 14) {
+              addTone(s0, stepDur * 2.0, midiToFreq(r + (stepInBar === 14 ? 7 : 0)), 0.24, 'tri');
+            }
+          }
+
+          if (session.tracks.arp.on && (stepInBar % 2 === 0 || session.tracks.arp.patch === 'sparkle')) {
+            const m = chord.notes[stepInBar % chord.notes.length] + 12 + (stepInBar % 8 >= 4 ? 12 : 0);
+            addTone(s0, stepDur * 1.0, midiToFreq(m), 0.075, 'sine');
+          }
+
+          if (session.tracks.topLine.on && session.topLineNotes.length > 0) {
+            for (const h of session.topLineNotes) {
+              if (h.step === stepInBar) {
+                addTone(s0, stepDur * (h.durSteps || 2), midiToFreq(h.midi), 0.11, 'tri');
+              }
+            }
+          }
+        }
+
+        // One-pole master low-pass filter
+        const cutoff = filterPctToHz(session.filterPct);
+        const rc = 1 / (twoPi * cutoff);
+        const dt = 1 / sr;
+        const alpha = dt / (rc + dt);
+        let lp = 0;
+        for (let i = 0; i < totalSamples; i++) {
+          lp += alpha * (out[i] - lp);
+          out[i] = Math.tanh(lp * 1.15) * 0.9;
+        }
+
+        const wavBuf = encodeWav16(out, sr);
+        if (pcmBlobUrl) {
+          try { URL.revokeObjectURL(pcmBlobUrl); } catch (_) {}
+          pcmBlobUrl = null;
+        }
+        try {
+          pcmBlobUrl = URL.createObjectURL(new Blob([wavBuf], { type: 'audio/wav' }));
+          return pcmBlobUrl;
+        } catch (_) {
+          const bytes = new Uint8Array(wavBuf);
+          let bin = '';
+          const chunk = 0x8000;
+          for (let i = 0; i < bytes.length; i += chunk) {
+            bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+          }
+          return 'data:audio/wav;base64,' + btoa(bin);
+        }
+      }
+
+      function ensurePcmAudio() {
+        if (!pcmAudio) {
+          pcmAudio = new Audio();
+          pcmAudio.loop = true;
+          pcmAudio.preload = 'auto';
+          pcmAudio.playsInline = true;
+          pcmAudio.setAttribute('playsinline', '');
+          pcmAudio.setAttribute('webkit-playsinline', '');
+        }
+        return pcmAudio;
+      }
+
+      function rebuildAndPlayPcm(keepOffset = true) {
+        if (engineMode !== 'pcm-fallback') return;
+        const el = ensurePcmAudio();
+        const prevTime = keepOffset ? el.currentTime || 0 : 0;
+        const url = renderPcmLoopUrl();
+        const loopDur = (64 * 60.0) / session.bpm / 4.0;
+        el.src = url;
+        try { el.currentTime = prevTime % loopDur; } catch (_) {}
+        if (session.isPlaying) {
+          const p = el.play();
+          if (p && p.catch) p.catch((err) => {
+            session.lastError = `PCM play: ${err.message}`;
+            setStatus(`Toque em Tocar para liberar áudio (${err.name})`, 'error');
+          });
+        }
+      }
+
+      function schedulePcmRebuild() {
+        if (engineMode !== 'pcm-fallback' || !session.isPlaying) return;
+        clearTimeout(pcmRebuildTimer);
+        pcmRebuildTimer = setTimeout(() => rebuildAndPlayPcm(true), 120);
+      }
+
+      function ensureAudioUnlockedSync() {
+        // Must run synchronously inside a user gesture handler for iOS Safari!
+        setAudioSessionType(voiceWanted || humActive ? getEl('audioSessionMode').value : 'playback');
+
+        if (!audioCtx && engineMode !== 'pcm-fallback') {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) {
+            engineMode = 'pcm-fallback';
+            audioFallbackReason = !window.isSecureContext
+              ? 'Contexto não seguro (abra via HTTPS no Safari)'
+              : 'AudioContext/webkitAudioContext ausente (Quick Look / Lockdown Mode / WebView)';
+            logEvent('ios.fallback', 'Web Audio ausente → motor WAV de reserva pronto', {
+              inIframe: (() => { try { return window.self !== window.top; } catch (_) { return true; } })(),
+              secure: window.isSecureContext,
+              protocol: location.protocol
+            });
+            setStatus(session.isPlaying ? 'Modo reserva (WAV) ativo' : 'Web Audio ausente — toque em Tocar (WAV reserva)', 'error');
+            updateAudioBadge();
+            renderDiagnostics();
+            return true;
+          }
+          try {
+            audioCtx = new AudioCtx({ latencyHint: 'interactive' });
+          } catch (e1) {
+            try {
+              audioCtx = new AudioCtx();
+            } catch (e2) {
+              engineMode = 'pcm-fallback';
+              audioFallbackReason = `new AudioContext falhou: ${e2.message || e1.message}`;
+              logEvent('ios.fallback', audioFallbackReason, null);
+              updateAudioBadge();
+              renderDiagnostics();
+              return true;
+            }
+          }
+          engineMode = 'webaudio';
+
+          masterFilter = audioCtx.createBiquadFilter();
+          masterFilter.type = 'lowpass';
+          masterFilter.frequency.value = filterPctToHz(session.filterPct);
+          masterFilter.Q.value = 1.2;
+
+          compressor = audioCtx.createDynamicsCompressor();
+          compressor.threshold.value = -12;
+          compressor.knee.value = 18;
+          compressor.ratio.value = 4;
+          compressor.attack.value = 0.005;
+          compressor.release.value = 0.14;
+
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 0.68;
+
+          analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 256;
+          analyser.smoothingTimeConstant = 0.72;
+          timeDomainData = new Uint8Array(analyser.fftSize);
+
+          masterFilter.connect(compressor);
+          compressor.connect(masterGain);
+          masterGain.connect(analyser);
+          analyser.connect(audioCtx.destination);
+
+          buildPhaser(audioCtx, masterFilter);
+          noiseBuffer = createNoiseBuffer(audioCtx);
+
+          audioCtx.onstatechange = () => {
+            updateAudioBadge();
+            if (session.isPlaying && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
+              logEvent('ios.audio', `AudioContext -> ${audioCtx.state}`, null);
+              setTimeout(() => attemptAudioRecovery('statechange'), 120);
+            }
+          };
+
+          if (navigator.audioSession && navigator.audioSession.addEventListener) {
+            navigator.audioSession.addEventListener('statechange', () => {
+              updateAudioBadge();
+              if (session.isPlaying && audioCtx.state !== 'running') {
+                attemptAudioRecovery('audioSession');
+              }
+            });
+          }
+        }
+
+        if (engineMode === 'pcm-fallback') {
+          updateAudioBadge();
+          return true;
+        }
+
+        if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+          audioCtx.resume().catch(() => {});
+        }
+
+        // Silent 1-sample buffer unlocks hardware clock on older/strict iOS Safari
+        try {
+          const buf = audioCtx.createBuffer(1, 1, 22050);
+          const src = audioCtx.createBufferSource();
+          src.buffer = buf;
+          src.connect(audioCtx.destination);
+          src.start(0);
+        } catch (_) {}
+
+        updateMasterGainForMic();
+        updateAudioBadge();
+        return true;
+      }
+
+      function attemptAudioRecovery(reason) {
+        if (!audioCtx) return;
+        if (audioCtx.state !== 'running') {
+          audioCtx.resume().then(() => {
+            if (audioCtx.state === 'running') {
+              session.iosRecoveries += 1;
+              logEvent('ios.recover', `Áudio retomado (${reason})`, { count: session.iosRecoveries });
+              if (session.isPlaying && nextNoteTime < audioCtx.currentTime) {
+                nextNoteTime = audioCtx.currentTime + 0.04;
+              }
+              updateAudioBadge();
+              renderDiagnostics();
+            }
+          }).catch(() => {});
+        }
+      }
+
+      function filterPctToHz(pct) {
+        const min = 220, max = 18000;
+        return min * Math.pow(max / min, pct / 100);
+      }
+
+      function applyFilter() {
+        const pct = session.filterPct;
+        getEl('filterVal').textContent = `${Math.round(pct)}%`;
+        if (masterFilter && audioCtx) {
+          masterFilter.frequency.setTargetAtTime(filterPctToHz(pct), audioCtx.currentTime, 0.04);
+        } else {
+          schedulePcmRebuild();
+        }
+      }
+
+      /* =====================================================================
+       * 3. PROCEDURAL DISCO SYNTHS
+       * =================================================================== */
+      function triggerKick(t) {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        const punch = session.style === 'techno' ? 175 : 145;
+        osc.frequency.setValueAtTime(punch, t);
+        osc.frequency.exponentialRampToValueAtTime(42, t + 0.09);
+        g.gain.setValueAtTime(0.95, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+        osc.connect(g);
+        g.connect(masterFilter);
+        osc.start(t);
+        osc.stop(t + 0.3);
+        visualEvents.push({ time: t, type: 'kick', track: 'drums', lane: 0, pitch: 36 });
+      }
+
+      function triggerClap(t) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1450, t);
+        bp.Q.value = 1.4;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.36, t + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+        src.connect(bp); bp.connect(g); g.connect(masterFilter);
+        src.start(t); src.stop(t + 0.18);
+        visualEvents.push({ time: t, type: 'snare', track: 'drums', lane: 3, pitch: 38 });
+      }
+
+      function triggerHat(t, open) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(open ? 6200 : 8400, t);
+        const g = audioCtx.createGain();
+        const dur = open ? 0.16 : 0.045;
+        g.gain.setValueAtTime(open ? 0.14 : 0.075, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        src.connect(hp); hp.connect(g); g.connect(masterFilter);
+        src.start(t); src.stop(t + dur + 0.02);
+      }
+
+      function triggerChord(t, chord, durSec, patch) {
+        const isPhaserOn = patch === 'organ' || session.tracks.fx.on;
+        if (phaserMix) {
+          phaserMix.gain.setTargetAtTime(isPhaserOn ? 0.85 : 0.0, t, 0.05);
+        }
+        const target = isPhaserOn ? phaserInput : masterFilter;
+
+        const env = audioCtx.createGain();
+        const filt = audioCtx.createBiquadFilter();
+        filt.type = 'lowpass';
+
+        if (patch === 'organ') {
+          filt.frequency.setValueAtTime(3200, t);
+          env.gain.setValueAtTime(0.001, t);
+          env.gain.linearRampToValueAtTime(0.14, t + 0.015);
+          env.gain.setValueAtTime(0.11, t + durSec * 0.72);
+          env.gain.exponentialRampToValueAtTime(0.001, t + durSec + 0.06);
+        } else if (patch === 'piano') {
+          filt.frequency.setValueAtTime(4200, t);
+          filt.frequency.exponentialRampToValueAtTime(900, t + durSec * 0.85);
+          env.gain.setValueAtTime(0.001, t);
+          env.gain.linearRampToValueAtTime(0.22, t + 0.008);
+          env.gain.exponentialRampToValueAtTime(0.001, t + durSec);
+        } else if (patch === 'pad') {
+          filt.frequency.setValueAtTime(1400, t);
+          env.gain.setValueAtTime(0.001, t);
+          env.gain.linearRampToValueAtTime(0.14, t + 0.14);
+          env.gain.exponentialRampToValueAtTime(0.001, t + durSec + 0.25);
+        } else {
+          // disco synth brass
+          filt.frequency.setValueAtTime(3400, t);
+          filt.frequency.exponentialRampToValueAtTime(750, t + Math.min(0.28, durSec));
+          env.gain.setValueAtTime(0.001, t);
+          env.gain.linearRampToValueAtTime(0.16, t + 0.012);
+          env.gain.exponentialRampToValueAtTime(0.001, t + durSec + 0.04);
+        }
+
+        filt.connect(env);
+        env.connect(target);
+
+        chord.notes.forEach((m, i) => {
+          const osc = audioCtx.createOscillator();
+          if (patch === 'organ') osc.type = i % 2 === 0 ? 'triangle' : 'sine';
+          else if (patch === 'piano') osc.type = 'triangle';
+          else if (patch === 'pad') osc.type = 'sawtooth';
+          else osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(midiToFreq(m), t);
+          osc.detune.value = (i - 1.5) * (patch === 'disco' ? 8 : 4);
+          osc.connect(filt);
+          osc.start(t);
+          osc.stop(t + durSec + 0.28);
+
+          if (patch === 'organ') {
+            const h = audioCtx.createOscillator();
+            h.type = 'sine';
+            h.frequency.setValueAtTime(midiToFreq(m + 12), t);
+            const hg = audioCtx.createGain();
+            hg.gain.value = 0.28;
+            h.connect(hg); hg.connect(filt);
+            h.start(t); h.stop(t + durSec + 0.1);
+          }
+        });
+
+        visualEvents.push({ time: t, type: 'chord', track: 'chords', lane: 1, label: chord.name, pitch: chord.root });
+      }
+
+      function triggerBass(t, midi, durSec, patch) {
+        const osc = audioCtx.createOscillator();
+        const filt = audioCtx.createBiquadFilter();
+        const g = audioCtx.createGain();
+        osc.type = patch === 'deep' ? 'triangle' : 'sawtooth';
+        osc.frequency.setValueAtTime(midiToFreq(midi), t);
+
+        filt.type = 'lowpass';
+        const peak = patch === 'acid' ? 2200 : patch === 'octave' ? 1100 : 480;
+        filt.Q.value = patch === 'acid' ? 8.5 : 2.2;
+        filt.frequency.setValueAtTime(peak, t);
+        filt.frequency.exponentialRampToValueAtTime(140, t + durSec);
+
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.32, t + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.001, t + durSec + 0.02);
+
+        osc.connect(filt); filt.connect(g); g.connect(masterFilter);
+        osc.start(t); osc.stop(t + durSec + 0.04);
+        visualEvents.push({ time: t, type: 'bass', track: 'bass', lane: 0, pitch: midi });
+      }
+
+      function triggerArp(t, midi, durSec, patch) {
+        const osc = audioCtx.createOscillator();
+        const mod = audioCtx.createOscillator();
+        const modG = audioCtx.createGain();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(midiToFreq(midi), t);
+
+        mod.type = patch === 'sparkle' ? 'triangle' : 'sine';
+        mod.frequency.setValueAtTime(midiToFreq(midi) * 2, t);
+        modG.gain.setValueAtTime(patch === 'sparkle' ? 180 : 90, t);
+        modG.gain.exponentialRampToValueAtTime(8, t + durSec);
+
+        mod.connect(modG); modG.connect(osc.frequency);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.09, t + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.001, t + durSec);
+
+        osc.connect(g); g.connect(masterFilter);
+        osc.start(t); mod.start(t);
+        osc.stop(t + durSec + 0.02); mod.stop(t + durSec + 0.02);
+        visualEvents.push({ time: t, type: 'arp', track: 'arp', lane: 2, pitch: midi });
+      }
+
+      function triggerLead(t, midi, durSec, patch) {
+        const osc = audioCtx.createOscillator();
+        const filt = audioCtx.createBiquadFilter();
+        const g = audioCtx.createGain();
+        osc.type = patch === 'bell' ? 'triangle' : 'sawtooth';
+        osc.frequency.setValueAtTime(midiToFreq(midi), t);
+
+        filt.type = 'lowpass';
+        filt.frequency.setValueAtTime(patch === 'bell' ? 4800 : 2800, t);
+        filt.frequency.exponentialRampToValueAtTime(900, t + durSec);
+
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.16, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, t + durSec + 0.08);
+
+        osc.connect(filt); filt.connect(g); g.connect(masterFilter);
+        osc.start(t); osc.stop(t + durSec + 0.12);
+        visualEvents.push({ time: t, type: 'lead', track: 'topLine', lane: 3, pitch: midi });
+      }
+
+      /* =====================================================================
+       * 4. LOOKAHEAD SCHEDULER
+       * =================================================================== */
+      function scheduleStep(step, t) {
+        const stepDur = 60.0 / session.bpm / 4.0;
+        const bar = Math.floor(step / 16) % 4;
+        const stepInBar = step % 16;
+        const beatInBar = Math.floor(stepInBar / 4);
+        const prog = PROGRESSIONS[session.progId] || PROGRESSIONS.demo;
+        const chord = prog.chords[bar];
+
+        // Track UI chord/beat aligned with audio time
+        const delayMs = Math.max(0, (t - audioCtx.currentTime) * 1000);
+        setTimeout(() => {
+          if (!session.isPlaying) return;
+          lastDrawnBar = bar;
+          lastDrawnBeat = beatInBar;
+          currentChordName = chord.name;
+          updateBeatUI(bar, beatInBar, chord.name);
+        }, delayMs);
+
+        // DRUMS
+        if (session.tracks.drums.on) {
+          const pat = session.tracks.drums.patch;
+          if (pat === '4on4' || pat === 'minimal') {
+            if (stepInBar % 4 === 0) triggerKick(t);
+          } else if (pat === 'funk') {
+            if (stepInBar === 0 || stepInBar === 6 || stepInBar === 10 || stepInBar === 12) triggerKick(t);
+          }
+          if (stepInBar === 4 || stepInBar === 12) {
+            if (pat !== 'minimal' || bar % 2 === 1) triggerClap(t);
+          }
+          if (stepInBar % 4 === 2) triggerHat(t, true);
+          else if (pat !== 'minimal' && stepInBar % 2 === 0) triggerHat(t, false);
+        }
+
+        // CHORDS
+        if (session.tracks.chords.on) {
+          const patch = session.tracks.chords.patch;
+          if (session.style === 'disco' || session.style === 'funk') {
+            if (stepInBar === 0 || stepInBar === 6 || stepInBar === 10) {
+              triggerChord(t, chord, stepDur * (patch === 'pad' ? 6 : 2.6), patch);
+            } else if (patch === 'pad' && stepInBar === 8) {
+              triggerChord(t, chord, stepDur * 7, patch);
+            }
+          } else if (session.style === 'house') {
+            if (stepInBar === 0 || stepInBar === 3 || stepInBar === 6 || stepInBar === 12) {
+              triggerChord(t, chord, stepDur * 2.2, patch);
+            }
+          } else {
+            if (stepInBar === 0) triggerChord(t, chord, stepDur * 10, patch);
+          }
+        }
+
+        // BASS
+        if (session.tracks.bass.on) {
+          const patch = session.tracks.bass.patch;
+          const r = chord.root - 12;
+          if (patch === 'octave') {
+            if (stepInBar % 2 === 0) {
+              const oct = (stepInBar % 4 === 2) ? 12 : 0;
+              triggerBass(t, r + oct, stepDur * 1.4, patch);
+            }
+          } else if (patch === 'acid') {
+            const pattern = [0, -1, 0, 12, 0, -1, 7, 10, 0, -1, 12, 0, 3, -1, 5, 7];
+            const semi = pattern[stepInBar];
+            if (semi >= 0) triggerBass(t, r + semi, stepDur * 1.1, patch);
+          } else {
+            if (stepInBar === 0 || stepInBar === 6 || stepInBar === 10 || stepInBar === 14) {
+              triggerBass(t, r + (stepInBar === 14 ? 7 : 0), stepDur * 2.1, patch);
+            }
+          }
+        }
+
+        // ARPEGGIATOR
+        if (session.tracks.arp.on) {
+          const notes = chord.notes;
+          const idx = (stepInBar % notes.length);
+          const up = stepInBar % 8 >= 4 ? 12 : 0;
+          if (stepInBar % 2 === 0 || session.tracks.arp.patch === 'sparkle') {
+            if (session.tracks.arp.patch !== 'sparkle' || stepInBar % 3 !== 2) {
+              triggerArp(t, notes[idx] + 12 + up, stepDur * 1.15, session.tracks.arp.patch);
+            }
+          }
+        }
+
+        // TOP LINE (hummed melody or preset lead)
+        if (session.tracks.topLine.on && session.topLineNotes.length > 0) {
+          const hits = session.topLineNotes.filter(n => n.step === stepInBar);
+          for (const h of hits) {
+            triggerLead(t, h.midi, Math.max(0.14, stepDur * (h.durSteps || 2)), session.tracks.topLine.patch);
+          }
+        }
+      }
+
+      function schedulerTick() {
+        if (!session.isPlaying || !audioCtx || audioCtx.state !== 'running') return;
+        const scheduleAhead = 0.12;
+        while (nextNoteTime < audioCtx.currentTime + scheduleAhead) {
+          scheduleStep(currentStep, nextNoteTime);
+          const stepDur = 60.0 / session.bpm / 4.0;
+          nextNoteTime += stepDur;
+          currentStep = (currentStep + 1) % 64;
+        }
+      }
+
+      function togglePlay() {
+        if (!session.isPlaying) {
+          if (!ensureAudioUnlockedSync()) return;
+          session.isPlaying = true;
+          if (engineMode === 'pcm-fallback') {
+            pcmStartMs = performance.now();
+            pcmLastVisStep = -1;
+            const el = ensurePcmAudio();
+            el.src = renderPcmLoopUrl();
+            const p = el.play();
+            if (p && p.catch) p.catch((err) => {
+              session.lastError = `PCM play: ${err.name}`;
+              setStatus(`Áudio bloqueado pelo navegador (${err.name})`, 'error');
+            });
+            getEl('playIcon').textContent = '⏸';
+            getEl('playLabel').textContent = 'Pausar';
+            setStatus(`Tocando (WAV reserva) · ${session.bpm} BPM`, 'playing');
+            logEvent('session.transport', 'Reprodução iniciada (motor WAV reserva)', { reason: audioFallbackReason });
+          } else {
+            nextNoteTime = audioCtx.currentTime + 0.04;
+            if (schedulerTimer) clearInterval(schedulerTimer);
+            schedulerTimer = setInterval(schedulerTick, 25);
+            getEl('playIcon').textContent = '⏸';
+            getEl('playLabel').textContent = 'Pausar';
+            setStatus(`Tocando · ${session.bpm} BPM`, 'playing');
+            logEvent('session.transport', 'Reprodução iniciada (AudioContext puro)', { audioSession: navigator.audioSession ? navigator.audioSession.type : 'n/a' });
+          }
+        } else {
+          session.isPlaying = false;
+          if (schedulerTimer) { clearInterval(schedulerTimer); schedulerTimer = null; }
+          if (pcmAudio) { try { pcmAudio.pause(); } catch (_) {} }
+          getEl('playIcon').textContent = '▶';
+          getEl('playLabel').textContent = 'Tocar';
+          setStatus('Pausado · toque para continuar', 'idle');
+          logEvent('session.transport', 'Reprodução pausada', null);
+        }
+        updateAudioBadge();
+      }
+
+      /* =====================================================================
+       * 5. VOICE RECOGNITION (iOS WEBKIT-SAFE, CONTINUOUS, NON-INTERRUPTING)
+       * =================================================================== */
+      const SpeechRecCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+      function startVoiceSession(isRestart = false) {
+        if (!SpeechRecCtor) {
+          setStatus('SpeechRecognition indisponível (tente Safari no iOS)', 'error');
+          logEvent('ios.voice', 'Web Speech API indisponível neste ambiente', { inApp: isInApp });
+          return;
+        }
+
+        // Stop any previous instance cleanly to avoid WebKit zombie lockup
+        if (recognition) {
+          try { recognition.onend = null; recognition.onerror = null; recognition.onresult = null; recognition.abort(); } catch (_) {}
+          recognition = null;
+        }
+
+        // If user clicked Mic directly, ensure AudioContext is unlocked & running WITHOUT pausing it
+        if (!isRestart) {
+          ensureAudioUnlockedSync();
+        }
+        voiceWanted = true;
+        syncAudioSessionForMic();
+
+        // Always instantiate a FRESH object on iOS WebKit
+        const rec = new SpeechRecCtor();
+        rec.lang = getEl('speechLang').value || 'pt-BR';
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        lastVoiceStartTs = performance.now();
+
+        rec.onstart = () => {
+          voiceActive = true;
+          voiceRapidErrors = 0;
+          updateVoiceUI();
+          if (!isRestart) {
+            setStatus('Ouvindo voz sem parar o áudio...', 'mic');
+            logEvent('voice.status', `Microfone de voz ativo (${rec.lang})`, { audioState: audioCtx ? audioCtx.state : 'none' });
+          }
+          // Guarantee Web Audio stays running if iOS nudged it
+          if (session.isPlaying && audioCtx && audioCtx.state !== 'running') {
+            attemptAudioRecovery('voice.onstart');
+          }
+        };
+
+        rec.onresult = (event) => {
+          let interim = '';
+          let finalText = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const res = event.results[i];
+            const txt = res[0] ? res[0].transcript : '';
+            if (res.isFinal) finalText += txt + ' ';
+            else interim += txt;
+          }
+          if (interim.trim()) {
+            getEl('liveTranscript').textContent = `“${interim.trim()}…”`;
+            getEl('micMeterBar').style.width = '78%';
+          }
+          if (finalText.trim()) {
+            const clean = finalText.trim();
+            getEl('liveTranscript').textContent = `“${clean}”`;
+            getEl('micMeterBar').style.width = '18%';
+            handleCommand(clean, 'voice.prompt');
+          }
+        };
+
+        rec.onerror = (e) => {
+          const code = e.error || 'unknown';
+          if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+            voiceWanted = false;
+            voiceActive = false;
+            session.lastError = `SpeechRecognition: ${code}`;
+            updateVoiceUI();
+            setStatus(`Mic bloqueado (${code}) — use texto/chips ou abra no Safari`, 'error');
+            logEvent('voice.error', `Erro fatal de permissão: ${code}`, { tip: 'Verifique Ajustes > Safari > Microfone ou abra em HTTPS fora de iframe' });
+            renderDiagnostics();
+            return;
+          }
+          if (code === 'no-speech' || code === 'aborted') return;
+          voiceRapidErrors += 1;
+          logEvent('voice.warn', `Aviso SpeechRecognition: ${code}`, { retry: voiceRapidErrors });
+        };
+
+        rec.onend = () => {
+          voiceActive = false;
+          const autoRestart = getEl('autoRestartToggle').checked;
+          if (voiceWanted && autoRestart && voiceRapidErrors < 5) {
+            const elapsed = performance.now() - lastVoiceStartTs;
+            const waitMs = elapsed < 800 ? 600 : 220;
+            clearTimeout(voiceRestartTimer);
+            voiceRestartTimer = setTimeout(() => {
+              if (voiceWanted) startVoiceSession(true);
+            }, waitMs);
+            getEl('micStateLabel').textContent = 'Renovando escuta contínua (iOS)…';
+          } else {
+            if (voiceRapidErrors >= 5) {
+              voiceWanted = false;
+              setStatus('Escuta pausada após falhas repetidas', 'error');
+            }
+            syncAudioSessionForMic();
+            updateVoiceUI();
+          }
+        };
+
+        recognition = rec;
+        try {
+          rec.start();
+        } catch (err) {
+          session.lastError = err.message;
+          voiceWanted = false;
+          voiceActive = false;
+          updateVoiceUI();
+          setStatus(`Falha ao iniciar voz: ${err.message}`, 'error');
+          logEvent('voice.error', err.message, null);
+        }
+      }
+
+      function stopVoiceSession() {
+        voiceWanted = false;
+        voiceActive = false;
+        clearTimeout(voiceRestartTimer);
+        if (recognition) {
+          try { recognition.onend = null; recognition.stop(); } catch (_) {}
+          recognition = null;
+        }
+        getEl('micMeterBar').style.width = '0%';
+        syncAudioSessionForMic();
+        updateVoiceUI();
+        setStatus(session.isPlaying ? `Tocando · ${session.bpm} BPM` : 'Voz pausada', session.isPlaying ? 'playing' : 'idle');
+      }
+
+      function toggleVoice() {
+        if (humActive) stopHum();
+        if (voiceWanted || voiceActive) stopVoiceSession();
+        else startVoiceSession(false);
+      }
+
+      /* =====================================================================
+       * 6. HUM / SING PITCH-TO-MIDI (getUserMedia + AUTOCORRELATION)
+       * =================================================================== */
+      function detectPitch(buf, sampleRate) {
+        let rms = 0;
+        for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+        rms = Math.sqrt(rms / buf.length);
+        micRms = rms;
+        if (rms < 0.022) return { freq: -1, rms };
+
+        // Normalized autocorrelation between 85 Hz and 1000 Hz
+        const minLag = Math.floor(sampleRate / 1000);
+        const maxLag = Math.min(Math.floor(sampleRate / 85), Math.floor(buf.length / 2));
+        let bestLag = -1;
+        let bestCorr = 0;
+
+        for (let lag = minLag; lag <= maxLag; lag++) {
+          let num = 0, d1 = 0, d2 = 0;
+          for (let i = 0; i < maxLag; i++) {
+            const a = buf[i];
+            const b = buf[i + lag];
+            num += a * b;
+            d1 += a * a;
+            d2 += b * b;
+          }
+          const corr = num / (Math.sqrt(d1 * d2) || 1);
+          if (corr > bestCorr) {
+            bestCorr = corr;
+            bestLag = lag;
+          }
+        }
+        if (bestLag > 0 && bestCorr > 0.72) {
+          return { freq: sampleRate / bestLag, rms, conf: bestCorr };
+        }
+        return { freq: -1, rms };
+      }
+
+      function quantizeToScale(midi) {
+        const prog = PROGRESSIONS[session.progId] || PROGRESSIONS.demo;
+        const pc = ((Math.round(midi) % 12) + 12) % 12;
+        const rel = ((pc - prog.rootPc) + 12) % 12;
+        let bestRel = prog.scale[0];
+        let minDist = 99;
+        for (const s of prog.scale) {
+          const d = Math.min(Math.abs(s - rel), 12 - Math.abs(s - rel));
+          if (d < minDist) { minDist = d; bestRel = s; }
+        }
+        const oct = Math.floor(Math.round(midi) / 12);
+        return Math.max(55, Math.min(84, oct * 12 + ((prog.rootPc + bestRel) % 12)));
+      }
+
+      async function startHum() {
+        if (voiceWanted || voiceActive) stopVoiceSession();
+        if (!ensureAudioUnlockedSync()) return;
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setStatus('getUserMedia indisponível (use HTTPS no Safari)', 'error');
+          logEvent('hum.error', 'navigator.mediaDevices.getUserMedia indisponível', null);
+          return;
+        }
+
+        try {
+          const constraints = {
+            audio: {
+              echoCancellation: getEl('echoToggle').checked,
+              noiseSuppression: true,
+              autoGainControl: false
+            }
+          };
+          humStream = await navigator.mediaDevices.getUserMedia(constraints);
+          humActive = true;
+          humFirstCaptured = false;
+          humLastStableMidi = null;
+          humBufferCount = 0;
+
+          syncAudioSessionForMic();
+          if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+
+          humSource = audioCtx.createMediaStreamSource(humStream);
+          humAnalyser = audioCtx.createAnalyser();
+          humAnalyser.fftSize = 2048;
+          humBuf = new Float32Array(humAnalyser.fftSize);
+          humSource.connect(humAnalyser); // NOT connected to destination -> zero feedback!
+
+          updateVoiceUI();
+          setStatus('Cantarole uma melodia! Notas entram na faixa Melodia', 'mic');
+          logEvent('hum.start', 'Captura de melodia ativa (autocorrelação)', { sampleRate: audioCtx.sampleRate });
+
+          const loop = () => {
+            if (!humActive || !humAnalyser) return;
+            humAnalyser.getFloatTimeDomainData(humBuf);
+            const res = detectPitch(humBuf, audioCtx.sampleRate);
+            const pct = Math.min(100, Math.round(res.rms * 520));
+            getEl('micMeterBar').style.width = `${pct}%`;
+
+            if (res.freq > 0) {
+              const qMidi = quantizeToScale(freqToMidi(res.freq));
+              const name = midiToName(qMidi);
+              getEl('micMeterVal').textContent = `${name} · ${res.freq.toFixed(1)} Hz`;
+
+              if (qMidi === humLastStableMidi) {
+                humBufferCount += 1;
+                if (humBufferCount === 6) {
+                  // Commit note onto live topLine!
+                  const stepDur = 60 / session.bpm / 4;
+                  const nowStep = session.isPlaying ? (currentStep % 16) : ((humOfflineStep += 2) % 16);
+                  if (!humFirstCaptured) {
+                    session.topLineNotes = [];
+                    session.tracks.topLine.on = true;
+                    humFirstCaptured = true;
+                    renderTracks();
+                  }
+                  const noteObj = {
+                    step: nowStep,
+                    midi: qMidi,
+                    durSteps: 2,
+                    beat: '1/8',
+                    hz: Number(res.freq.toFixed(1))
+                  };
+                  session.topLineNotes = session.topLineNotes.filter(n => n.step !== nowStep);
+                  session.topLineNotes.push(noteObj);
+                  if (session.topLineNotes.length > 10) session.topLineNotes.shift();
+
+                  // Immediate subtle preview visual
+                  visualEvents.push({ time: audioCtx.currentTime, type: 'lead', track: 'topLine', lane: 3, pitch: qMidi });
+                  logEvent('transcribe.vocal_melody', `${name} (${res.freq.toFixed(1)} Hz)`, {
+                    inst: 'lead_synth',
+                    track: 'topLine',
+                    note: name,
+                    dur: `${(stepDur * 2).toFixed(2)}s`,
+                    beat: '1/8',
+                    hz: noteObj.hz
+                  });
+                  getEl('liveTranscript').textContent = `Nota capturada: ${name} (${noteObj.hz} Hz) → topLine`;
+                }
+              } else {
+                humLastStableMidi = qMidi;
+                humBufferCount = 1;
+                humNoteStart = performance.now();
+              }
+            } else {
+              getEl('micMeterVal').textContent = '…';
+              humLastStableMidi = null;
+              humBufferCount = 0;
+            }
+            humRaf = requestAnimationFrame(loop);
+          };
+          humRaf = requestAnimationFrame(loop);
+        } catch (err) {
+          humActive = false;
+          session.lastError = `getUserMedia: ${err.name}`;
+          updateVoiceUI();
+          setStatus(`Erro microfone (${err.name}): verifique permissões iOS`, 'error');
+          logEvent('hum.error', `${err.name}: ${err.message}`, null);
+          renderDiagnostics();
+        }
+      }
+
+      function stopHum() {
+        humActive = false;
+        if (humRaf) { cancelAnimationFrame(humRaf); humRaf = null; }
+        if (humSource) { try { humSource.disconnect(); } catch (_) {} humSource = null; }
+        if (humStream) { humStream.getTracks().forEach(t => t.stop()); humStream = null; }
+        getEl('micMeterBar').style.width = '0%';
+        getEl('micMeterVal').textContent = '—';
+        syncAudioSessionForMic();
+        updateVoiceUI();
+        setStatus(session.isPlaying ? `Tocando · ${session.bpm} BPM` : 'Cantarolar encerrado', session.isPlaying ? 'playing' : 'idle');
+      }
+
+      function toggleHum() {
+        if (humActive) stopHum();
+        else startHum();
+      }
+
+      /* =====================================================================
+       * 7. NATURAL-LANGUAGE INTENT PARSER (GEMINI HELIUM STYLE)
+       * =================================================================== */
+      function handleCommand(raw, sourceEvent = 'voice.prompt') {
+        const text = raw.trim();
+        if (!text) return;
+        const low = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const actions = [];
+
+        // Transport
+        if (/\b(pausa|pause|para|stop|silencio)\b/.test(low) && !/\b(tira|sem)\b/.test(low)) {
+          if (session.isPlaying) togglePlay();
+          actions.push({ action: 'session.transport', state: 'paused' });
+        } else if (/\b(toca|play|continua|comeca|solta)\b/.test(low)) {
+          if (!session.isPlaying) togglePlay();
+          actions.push({ action: 'session.transport', state: 'playing' });
+        }
+
+        // Styles
+        if (/\bdisco\b/.test(low)) {
+          session.style = 'disco';
+          actions.push({ action: 'compose.set_style', style: 'disco' });
+        } else if (/\bhouse\b/.test(low)) {
+          session.style = 'house';
+          actions.push({ action: 'compose.set_style', style: 'house' });
+        } else if (/\bfunk\b/.test(low)) {
+          session.style = 'funk';
+          actions.push({ action: 'compose.set_style', style: 'funk' });
+        } else if (/\btechno\b/.test(low)) {
+          session.style = 'techno';
+          actions.push({ action: 'compose.set_style', style: 'techno' });
+        }
+
+        // Chords / patches
+        if (/\b(tira|sem|remove|muta).*(acorde|teclado|piano|orgao|pad|chord)\b/.test(low)) {
+          session.tracks.chords.on = false;
+          actions.push({ action: 'track.mute', track: 'chords' });
+        } else {
+          if (/\b(orgao|organ)\b/.test(low)) {
+            session.tracks.chords.on = true;
+            session.tracks.chords.patch = 'organ';
+            if (/phaser|efeito|espacial/.test(low)) session.tracks.fx.on = true;
+            actions.push({ action: 'synth.set_patch', track: 'chords', patch: 'organ', phaser: session.tracks.fx.on });
+          } else if (/\bpiano|rhodes|ep\b/.test(low)) {
+            session.tracks.chords.on = true;
+            session.tracks.chords.patch = 'piano';
+            actions.push({ action: 'synth.set_patch', track: 'chords', patch: 'piano' });
+          } else if (/\bpad|atmosf|suave\b/.test(low)) {
+            session.tracks.chords.on = true;
+            session.tracks.chords.patch = 'pad';
+            actions.push({ action: 'synth.set_patch', track: 'chords', patch: 'pad' });
+          } else if (/\b(acorde|harmony|chord|harmonia)\b/.test(low)) {
+            session.tracks.chords.on = true;
+            if (/disco/.test(low)) session.tracks.chords.patch = 'disco';
+            actions.push({ action: 'compose.generate_harmony', inst: session.tracks.chords.patch });
+          }
+        }
+
+        if (/\bphaser\b/.test(low) && !actions.some(a => a.phaser)) {
+          session.tracks.fx.on = !/\b(tira|sem|desliga)\b/.test(low);
+          actions.push({ action: 'fx.set_phaser', enabled: session.tracks.fx.on });
+        }
+
+        // Progression detection
+        if (/\b(dm7|re menor|f maj|fmaj|sol)\b/.test(low)) {
+          session.progId = 'demo';
+          actions.push({ action: 'compose.set_progression', chords: ['Dm7', 'Dm7', 'Fmaj7', 'G'] });
+        } else if (/\b(am7|la menor|do maior|cmaj|soul)\b/.test(low)) {
+          session.progId = 'soul';
+          actions.push({ action: 'compose.set_progression', chords: ['Am7', 'Dm7', 'G7', 'Cmaj7'] });
+        } else if (/\b(em7|mi menor|night)\b/.test(low)) {
+          session.progId = 'night';
+          actions.push({ action: 'compose.set_progression', chords: ['Em7', 'C', 'D', 'Bm7'] });
+        }
+
+        // Bass
+        if (/\b(tira|sem|remove|muta).*(baixo|bass)\b/.test(low)) {
+          session.tracks.bass.on = false;
+          actions.push({ action: 'track.mute', track: 'bass' });
+        } else if (/\b(baixo|bass)\b/.test(low)) {
+          session.tracks.bass.on = true;
+          if (/acid|acido|synth/.test(low)) session.tracks.bass.patch = 'acid';
+          else if (/oitav|disco|octave/.test(low)) session.tracks.bass.patch = 'octave';
+          else if (/deep|grave|sub/.test(low)) session.tracks.bass.patch = 'deep';
+          actions.push({ action: 'compose.generate_bassline', inst: session.tracks.bass.patch });
+        }
+
+        // Arpeggiator
+        if (/\b(tira|sem|remove|muta).*(arpej|arp)\b/.test(low)) {
+          session.tracks.arp.on = false;
+          actions.push({ action: 'track.mute', track: 'arp' });
+        } else if (/\b(arpej|arp|brilh|sparkl|cintil)\b/.test(low)) {
+          session.tracks.arp.on = true;
+          session.tracks.arp.patch = 'sparkle';
+          actions.push({ action: 'compose.add_arpeggiator', inst: 'fm_sparkle' });
+        }
+
+        // Drums
+        if (/\b(tira|sem|remove|muta).*(bateria|drum|batida|kick|bumbo)\b/.test(low)) {
+          session.tracks.drums.on = false;
+          actions.push({ action: 'track.mute', track: 'drums' });
+        } else if (/\b(bateria|drum|batida|kick|bumbo|4\/4|quatro por quatro)\b/.test(low)) {
+          session.tracks.drums.on = true;
+          if (/funk/.test(low)) session.tracks.drums.patch = 'funk';
+          else if (/minimal/.test(low)) session.tracks.drums.patch = 'minimal';
+          else session.tracks.drums.patch = '4on4';
+          actions.push({ action: 'compose.set_drums', pattern: session.tracks.drums.patch });
+        }
+
+        // Lead / Melody
+        if (/\b(tira|sem|remove|muta).*(melodia|lead|topline)\b/.test(low)) {
+          session.tracks.topLine.on = false;
+          actions.push({ action: 'track.mute', track: 'topLine' });
+        } else if (/\b(melodia|lead|topline|solo)\b/.test(low)) {
+          session.tracks.topLine.on = true;
+          if (session.topLineNotes.length === 0) session.topLineNotes = DEFAULT_TOPLINE.map(n => ({ ...n }));
+          actions.push({ action: 'transcribe.vocal_melody', inst: 'lead_synth', track: 'topLine', notes: session.topLineNotes.length });
+        }
+
+        // Tempo
+        const bpmMatch = low.match(/\b(\d{2,3})\s*bpm\b/) || low.match(/\b(?:tempo|bpm)\s*(?:para|em)?\s*(\d{2,3})\b/);
+        if (bpmMatch) {
+          const val = Math.max(90, Math.min(140, parseInt(bpmMatch[1], 10)));
+          session.bpm = val;
+          getEl('bpmSlider').value = val;
+          actions.push({ action: 'compose.set_tempo', bpm: val });
+        } else if (/\b(mais rapido|acelera|sobe.*tempo|faster)\b/.test(low)) {
+          session.bpm = Math.min(140, session.bpm + 6);
+          getEl('bpmSlider').value = session.bpm;
+          actions.push({ action: 'compose.set_tempo', bpm: session.bpm });
+        } else if (/\b(mais devagar|desacelera|lento|slower)\b/.test(low)) {
+          session.bpm = Math.max(90, session.bpm - 6);
+          getEl('bpmSlider').value = session.bpm;
+          actions.push({ action: 'compose.set_tempo', bpm: session.bpm });
+        }
+
+        // Filter
+        if (/\b(abafa|fecha.*filtro|muffled|escuro)\b/.test(low)) {
+          session.filterPct = 42;
+          getEl('filterSlider').value = 42;
+          applyFilter();
+          actions.push({ action: 'fx.set_filter', pct: 42 });
+        } else if (/\b(abre.*filtro|brilhante|aberto|open filter)\b/.test(low)) {
+          session.filterPct = 100;
+          getEl('filterSlider').value = 100;
+          applyFilter();
+          actions.push({ action: 'fx.set_filter', pct: 100 });
+        }
+
+        if (actions.length === 0) {
+          // Casual chatter logged just like Google's disco demo!
+          logEvent(sourceEvent, text, { intent: null, note: 'conversa (sem alteração nas faixas)' });
+          const line = getEl('lastIntentLine');
+          line.textContent = `// chatter registrado: "${text}" (áudio mantido)`;
+          line.classList.remove('hidden');
+        } else {
+          for (const a of actions) logEvent(sourceEvent, text, a);
+          const line = getEl('lastIntentLine');
+          line.textContent = `→ ${actions.map(a => a.action).join(' + ')}`;
+          line.classList.remove('hidden');
+          if (!session.isPlaying) {
+            // Auto-note in UI without violating iOS gesture rules
+            setStatus(`Atualizado! Toque em Tocar para ouvir (${session.bpm} BPM)`, 'idle');
+          }
+          renderAllUI();
+        }
+      }
+
+      /* =====================================================================
+       * 8. JSON_STREAM LOG
+       * =================================================================== */
+      function logEvent(event, transcript, intent) {
+        const t = ((performance.now() - session.startClock) / 1000).toFixed(2) + 's';
+        session.stream.unshift({ t, event, transcript, intent });
+        if (session.stream.length > 60) session.stream.pop();
+        renderStream();
+      }
+
+      function renderStream() {
+        getEl('streamCount').textContent = String(session.stream.length);
+        const list = getEl('streamList');
+        if (session.stream.length === 0) {
+          list.innerHTML = `<div class="text-[var(--muted-foreground)] py-4 text-center">Nenhum evento ainda.</div>`;
+        } else {
+          list.innerHTML = session.stream.slice(0, 35).map(e => {
+            const intentStr = e.intent ? JSON.stringify(e.intent) : '';
+            return `<div class="border-b border-[var(--border)]/60 pb-1.5 last:border-0">
+              <div class="flex justify-between gap-2">
+                <span class="text-[var(--primary)] font-semibold">${escapeHtml(e.event)}</span>
+                <span class="text-[var(--muted-foreground)]">${e.t}</span>
+              </div>
+              <div class="text-[var(--foreground)] break-words">${escapeHtml(e.transcript || '')}</div>
+              ${intentStr ? `<div class="text-[var(--accent)] break-all">${escapeHtml(intentStr)}</div>` : ''}
+            </div>`;
+          }).join('');
+        }
+
+        // Stage mini overlay
+        const overlay = getEl('stageJsonOverlay');
+        overlay.innerHTML = session.stream.slice(0, 3).reverse().map(e => {
+          const tag = e.intent && e.intent.action ? e.intent.action : e.event;
+          return `<div class="text-xs font-mono text-white/90 bg-black/45 px-2 py-0.5 rounded-md truncate border border-white/10">
+            <span class="text-[#67e8f9]">${e.t}</span> <span class="text-[#f472b6]">${escapeHtml(tag)}</span> ${escapeHtml(e.transcript || '')}
+          </div>`;
+        }).join('');
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+      }
+
+      /* =====================================================================
+       * 9. 3D PROJECTED NEON TUNNEL VISUALIZER (PURE CANVAS 2D — 60FPS ON IOS)
+       * =================================================================== */
+      const canvas = getEl('visualizer');
+      const ctx2d = canvas.getContext('2d');
+      let tunnelOffset = 0;
+      let lastFrame = performance.now();
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+        ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function drawVisualizer(now) {
+        requestAnimationFrame(drawVisualizer);
+        const dt = Math.min(0.05, (now - lastFrame) / 1000);
+        lastFrame = now;
+
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        if (w < 10 || h < 10) return;
+
+        const pal = STYLE_PALETTES[session.style] || STYLE_PALETTES.disco;
+        const speed = session.isPlaying ? (session.bpm / 122) * 1.45 : 0.25;
+        tunnelOffset = (tunnelOffset + dt * speed) % 1;
+
+        // Read live audio waveform
+        let audioLevel = 0;
+        const aNow = (engineMode === 'pcm-fallback') ? (now / 1000) : (audioCtx ? audioCtx.currentTime : 0);
+
+        if (analyser && timeDomainData && session.isPlaying) {
+          analyser.getByteTimeDomainData(timeDomainData);
+          let sum = 0;
+          for (let i = 0; i < timeDomainData.length; i++) {
+            const v = (timeDomainData[i] - 128) / 128;
+            sum += v * v;
+          }
+          audioLevel = Math.sqrt(sum / timeDomainData.length);
+        } else if (engineMode === 'pcm-fallback' && session.isPlaying) {
+          const stepDur = 60.0 / session.bpm / 4.0;
+          const elapsedSec = pcmAudio && !isNaN(pcmAudio.currentTime) ? pcmAudio.currentTime : ((now - pcmStartMs) / 1000);
+          const stepIdx = Math.floor(elapsedSec / stepDur) % 64;
+          if (stepIdx !== pcmLastVisStep) {
+            pcmLastVisStep = stepIdx;
+            const bar = Math.floor(stepIdx / 16) % 4;
+            const stepInBar = stepIdx % 16;
+            const beatInBar = Math.floor(stepInBar / 4);
+            const prog = PROGRESSIONS[session.progId] || PROGRESSIONS.demo;
+            updateBeatUI(bar, beatInBar, prog.chords[bar].name);
+            if (session.tracks.drums.on && stepInBar % 4 === 0) visualEvents.push({ time: aNow, type: 'kick', track: 'drums', lane: 0 });
+            if (session.tracks.drums.on && (stepInBar === 4 || stepInBar === 12)) visualEvents.push({ time: aNow, type: 'snare', track: 'drums', lane: 3 });
+            if (session.tracks.chords.on && (stepInBar === 0 || stepInBar === 6 || stepInBar === 10)) visualEvents.push({ time: aNow, type: 'chord', track: 'chords', lane: 1 });
+            if (session.tracks.bass.on && stepInBar % 2 === 0) visualEvents.push({ time: aNow, type: 'bass', track: 'bass', lane: 0 });
+            if (session.tracks.arp.on && stepInBar % 2 === 0) visualEvents.push({ time: aNow, type: 'arp', track: 'arp', lane: 2 });
+            if (session.tracks.topLine.on && session.topLineNotes.some(n => n.step === stepInBar)) visualEvents.push({ time: aNow, type: 'lead', track: 'topLine', lane: 3 });
+          }
+          audioLevel = 0.08 + kickEnergy * 0.25 + chordEnergy * 0.14;
+        }
+
+        // Consume active visual events aligned with clock
+        for (let i = visualEvents.length - 1; i >= 0; i--) {
+          const ev = visualEvents[i];
+          if (aNow >= ev.time && aNow - ev.time < 0.1) {
+            if (ev.type === 'kick') kickEnergy = 1;
+            if (ev.type === 'snare') snareEnergy = 1;
+            if (ev.type === 'chord') chordEnergy = 1;
+          }
+          if (aNow - ev.time > 2.2) visualEvents.splice(i, 1);
+        }
+        kickEnergy *= Math.pow(0.04, dt);
+        snareEnergy *= Math.pow(0.05, dt);
+        chordEnergy *= Math.pow(0.18, dt);
+
+        // Background gradient wash
+        const bgGrad = ctx2d.createRadialGradient(w * 0.5, h * 0.46, 8, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+        bgGrad.addColorStop(0, `rgba(255,43,214,${0.18 + kickEnergy * 0.22})`);
+        bgGrad.addColorStop(0.45, pal.bg);
+        bgGrad.addColorStop(1, '#020206');
+        ctx2d.fillStyle = bgGrad;
+        ctx2d.fillRect(0, 0, w, h);
+
+        const cx = w * 0.5;
+        const cy = h * 0.46;
+
+        // 1. Concentric glowing neon rings (tunnel)
+        const numRings = 11;
+        for (let i = 0; i < numRings; i++) {
+          const z = (i + tunnelOffset) / numRings;
+          const p = Math.pow(z, 2.15);
+          const rx = 18 + p * w * 0.72;
+          const ry = 14 + p * h * 0.72;
+          const alpha = Math.min(1, z * 1.15) * (0.28 + kickEnergy * 0.42);
+          ctx2d.beginPath();
+          ctx2d.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+          ctx2d.strokeStyle = i % 2 === 0 ? pal.ring : pal.ring2;
+          ctx2d.globalAlpha = alpha;
+          ctx2d.lineWidth = 1 + p * (2.6 + kickEnergy * 2.4);
+          ctx2d.stroke();
+        }
+        ctx2d.globalAlpha = 1;
+
+        // 2. Perspective cyan MIDI highway lane
+        const laneTopW = 28;
+        const laneBotW = Math.min(w * 0.9, 420);
+        const laneY0 = cy + 6;
+        const laneY1 = h;
+
+        ctx2d.beginPath();
+        ctx2d.moveTo(cx - laneTopW * 0.5, laneY0);
+        ctx2d.lineTo(cx + laneTopW * 0.5, laneY0);
+        ctx2d.lineTo(cx + laneBotW * 0.5, laneY1);
+        ctx2d.lineTo(cx - laneBotW * 0.5, laneY1);
+        ctx2d.closePath();
+        ctx2d.fillStyle = 'rgba(34, 211, 238, 0.06)';
+        ctx2d.fill();
+
+        // Lane divider lines
+        ctx2d.strokeStyle = 'rgba(103, 232, 249, 0.28)';
+        ctx2d.lineWidth = 1;
+        for (let l = 0; l <= 4; l++) {
+          const frac = l / 4 - 0.5;
+          ctx2d.beginPath();
+          ctx2d.moveTo(cx + frac * laneTopW, laneY0);
+          ctx2d.lineTo(cx + frac * laneBotW, laneY1);
+          ctx2d.stroke();
+        }
+
+        // Advancing MIDI blocks from real scheduled events
+        for (const ev of visualEvents) {
+          const age = aNow - ev.time;
+          // Show blocks travelling toward camera over 0.9s window
+          const tProg = (age + 0.9) / 1.05;
+          if (tProg < 0 || tProg > 1.05) continue;
+          const p = Math.pow(tProg, 2.0);
+          const y = laneY0 + p * (laneY1 - laneY0);
+          const laneW = laneTopW + p * (laneBotW - laneTopW);
+          const colW = laneW / 4;
+          const x = cx - laneW * 0.5 + ev.lane * colW + colW * 0.1;
+          const bw = colW * 0.8;
+          const bh = 4 + p * 16;
+
+          ctx2d.fillStyle =
+            ev.track === 'topLine' ? '#fde047' :
+            ev.track === 'arp' ? '#f472b6' :
+            ev.track === 'chords' ? '#a78bfa' : pal.lane;
+          ctx2d.globalAlpha = Math.min(0.95, 0.25 + p * 0.8);
+          ctx2d.fillRect(x, y - bh, bw, bh);
+        }
+        ctx2d.globalAlpha = 1;
+
+        // 3. Orbiting Gold Discs (Disco feel)
+        if (session.tracks.chords.on || session.tracks.arp.on) {
+          const discCount = 4;
+          for (let d = 0; d < discCount; d++) {
+            const ang = (now * 0.0008) + d * (Math.PI * 2 / discCount);
+            const dx = cx + Math.cos(ang) * (w * 0.28 + chordEnergy * 18);
+            const dy = cy + Math.sin(ang * 2) * (h * 0.12) - 10;
+            const r = 7 + chordEnergy * 8 + (session.tracks.arp.on ? 3 : 0);
+            ctx2d.beginPath();
+            ctx2d.ellipse(dx, dy, r * 1.4, r * 0.55, ang * 0.4, 0, Math.PI * 2);
+            ctx2d.strokeStyle = pal.gold;
+            ctx2d.lineWidth = 1.6;
+            ctx2d.globalAlpha = 0.5 + chordEnergy * 0.4;
+            ctx2d.stroke();
+          }
+          ctx2d.globalAlpha = 1;
+        }
+
+        // 4. Waveform dashes & central pulsing core
+        const coreR = 16 + kickEnergy * 14 + audioLevel * 38 + micRms * 55;
+        const coreGrad = ctx2d.createRadialGradient(cx, cy, 2, cx, cy, coreR * 1.7);
+        coreGrad.addColorStop(0, '#ffffff');
+        coreGrad.addColorStop(0.35, pal.core);
+        coreGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx2d.fillStyle = coreGrad;
+        ctx2d.beginPath();
+        ctx2d.arc(cx, cy, coreR * 1.7, 0, Math.PI * 2);
+        ctx2d.fill();
+
+        if (analyser && timeDomainData && session.isPlaying) {
+          const bars = 24;
+          const span = Math.min(w * 0.72, 300);
+          ctx2d.fillStyle = '#ffffff';
+          for (let i = 0; i < bars; i++) {
+            const idx = Math.floor((i / bars) * timeDomainData.length);
+            const amp = Math.abs(timeDomainData[idx] - 128) / 128;
+            const bx = cx - span * 0.5 + (i / (bars - 1)) * span;
+            const bh = 3 + amp * 44;
+            ctx2d.globalAlpha = 0.45 + amp * 0.55;
+            ctx2d.fillRect(bx - 1.5, cy - bh * 0.5, 3, bh);
+          }
+          ctx2d.globalAlpha = 1;
+        }
+
+        // White block flash on snare hits
+        if (snareEnergy > 0.1) {
+          ctx2d.fillStyle = `rgba(255,255,255,${snareEnergy * 0.35})`;
+          ctx2d.fillRect(cx - w * 0.42, cy - 28, 12, 8);
+          ctx2d.fillRect(cx + w * 0.42 - 12, cy - 28, 12, 8);
+        }
+      }
+
+      /* =====================================================================
+       * 10. UI RENDERING & DIAGNOSTICS
+       * =================================================================== */
+      function setStatus(msg, mode) {
+        getEl('stageStatusText').textContent = msg;
+        const dot = getEl('stageStatusDot');
+        dot.className = 'w-2 h-2 rounded-full ' + (
+          mode === 'playing' ? 'bg-[#4ade80]' :
+          mode === 'mic' ? 'bg-[#f43f5e]' :
+          mode === 'error' ? 'bg-[#fbbf24]' : 'bg-white/40'
+        );
+      }
+
+      function updateAudioBadge() {
+        const b = getEl('btnAudioBadge');
+        if (engineMode === 'pcm-fallback') {
+          b.textContent = session.isPlaying ? 'WAV ON' : 'WAV';
+          b.className = 'px-2 py-1 rounded-full text-xs font-mono border border-[var(--warning)]/60 bg-[var(--warning)]/15 text-[var(--warning)]';
+          return;
+        }
+        if (!audioCtx) {
+          b.textContent = 'OFF';
+          b.className = 'px-2 py-1 rounded-full text-xs font-mono border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]';
+          return;
+        }
+        const sess = navigator.audioSession ? navigator.audioSession.type : audioCtx.state;
+        const label = audioCtx.state === 'running'
+          ? (sess === 'play-and-record' ? 'PLAY+REC' : 'PLAYBACK')
+          : audioCtx.state.toUpperCase();
+        b.textContent = label;
+        b.className = 'px-2 py-1 rounded-full text-xs font-mono border ' + (
+          audioCtx.state === 'running'
+            ? 'border-[var(--success)]/50 bg-[var(--success)]/15 text-[var(--success)]'
+            : 'border-[var(--warning)]/50 bg-[var(--warning)]/15 text-[var(--warning)]'
+        );
+      }
+
+      function updateVoiceUI() {
+        const vb = getEl('btnVoice');
+        const pulse = getEl('voicePulse');
+        const dot = getEl('micDot');
+        const lbl = getEl('micStateLabel');
+        const hb = getEl('btnHum');
+
+        if (voiceWanted || voiceActive) {
+          vb.className = 'relative w-full h-12 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 border border-[var(--error)] bg-[var(--error)] text-white active:scale-[0.98] transition';
+          getEl('voiceLabel').textContent = 'Ouvindo';
+          pulse.classList.remove('hidden');
+          dot.className = 'w-2 h-2 rounded-full bg-[var(--error)]';
+          lbl.textContent = 'Voz ativa · áudio contínuo';
+        } else {
+          vb.className = 'relative w-full h-12 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] active:scale-[0.98] transition';
+          getEl('voiceLabel').textContent = 'Voz';
+          pulse.classList.add('hidden');
+          dot.className = 'w-2 h-2 rounded-full bg-[var(--muted-foreground)]';
+          lbl.textContent = humActive ? 'Cantarolar ativo · detectando notas' : 'Voz pronta · sem interromper o áudio';
+        }
+
+        if (humActive) {
+          hb.className = 'flex-1 h-12 rounded-2xl font-semibold text-sm flex items-center justify-center gap-1.5 border border-[var(--accent)] bg-[var(--accent)] text-white active:scale-[0.98] transition';
+          getEl('humLabel').textContent = 'Parar';
+          dot.className = 'w-2 h-2 rounded-full bg-[var(--accent)]';
+        } else {
+          hb.className = 'flex-1 h-12 rounded-2xl font-semibold text-sm flex items-center justify-center gap-1.5 border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] active:scale-[0.98] transition';
+          getEl('humLabel').textContent = 'Cantarolar';
+        }
+      }
+
+      function updateBeatUI(bar, beat, chordName) {
+        getEl('stageChord').textContent = chordName;
+        const dots = getEl('beatDots').querySelectorAll('span.rounded-full');
+        dots.forEach((d, idx) => {
+          d.className = 'w-1.5 h-1.5 rounded-full ' + (idx === beat ? 'bg-[#22d3ee] scale-125' : 'bg-white/30');
+        });
+      }
+
+      function renderTracks() {
+        const grid = getEl('tracksGrid');
+        grid.innerHTML = Object.entries(session.tracks).map(([key, tr]) => {
+          const activeCls = tr.on
+            ? 'border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--foreground)]'
+            : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]';
+          return `<div class="rounded-xl border p-2 flex flex-col gap-1.5 ${activeCls}">
+            <button type="button" data-toggle-track="${key}" class="flex items-center justify-between text-xs font-semibold w-full text-left">
+              <span>${tr.label}</span>
+              <span class="w-2 h-2 rounded-full ${tr.on ? 'bg-[var(--primary)]' : 'bg-[var(--border)]'}"></span>
+            </button>
+            <button type="button" data-cycle-patch="${key}" class="text-xs font-mono text-left opacity-80 hover:opacity-100 truncate">
+              patch: ${tr.patch} ↻
+            </button>
+          </div>`;
+        }).join('');
+
+        grid.querySelectorAll('[data-toggle-track]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const k = btn.dataset.toggleTrack;
+            session.tracks[k].on = !session.tracks[k].on;
+            logEvent('track.toggle', `${k}: ${session.tracks[k].on ? 'ON' : 'OFF'}`, null);
+            renderTracks();
+            schedulePcmRebuild();
+          });
+        });
+        grid.querySelectorAll('[data-cycle-patch]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const k = btn.dataset.cyclePatch;
+            const tr = session.tracks[k];
+            const nextIdx = (tr.patches.indexOf(tr.patch) + 1) % tr.patches.length;
+            tr.patch = tr.patches[nextIdx];
+            tr.on = true;
+            logEvent('synth.set_patch', `${k} → ${tr.patch}`, null);
+            renderTracks();
+            schedulePcmRebuild();
+          });
+        });
+      }
+
+      function renderAllUI() {
+        const prog = PROGRESSIONS[session.progId] || PROGRESSIONS.demo;
+        getEl('sessionSummary').textContent = `${prog.key} · ${session.bpm} BPM · ${session.style}`;
+        getEl('stageProg').textContent = prog.chords.map(c => c.name).join(' · ');
+        getEl('bpmVal').textContent = `${session.bpm} BPM`;
+
+        document.querySelectorAll('.style-btn').forEach(btn => {
+          const active = btn.dataset.style === session.style;
+          btn.className = 'style-btn px-2.5 py-1 rounded-lg text-xs font-medium border ' + (
+            active ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+                   : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)]'
+          );
+        });
+        renderTracks();
+        schedulePcmRebuild();
+      }
+
+      let lastDiagText = '';
+
+      async function renderDiagnostics() {
+        let micPerm = 'desconhecida';
+        try {
+          if (navigator.permissions && navigator.permissions.query) {
+            const p = await navigator.permissions.query({ name: 'microphone' });
+            micPerm = p.state;
+          }
+        } catch (_) {
+          micPerm = 'não exposta (normal no Safari)';
+        }
+
+        const inIframe = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
+        const hasAudioCtx = Boolean(window.AudioContext || window.webkitAudioContext);
+        const proto = location.protocol || 'n/a';
+        const rows = [
+          {
+            k: 'Contexto HTTPS',
+            v: `${window.isSecureContext ? 'OK' : 'NÃO'} (${proto})`,
+            ok: window.isSecureContext
+          },
+          {
+            k: 'Dispositivo / Browser',
+            v: `${isIOS ? 'iOS' : 'Outro'} · ${isSafari ? 'Safari' : isInApp ? 'WebView' : 'Browser'}`,
+            ok: !isInApp
+          },
+          {
+            k: 'Motor de áudio ativo',
+            v: engineMode === 'pcm-fallback' ? 'WAV reserva (sem AudioContext)' : audioCtx ? `Web Audio (${audioCtx.state})` : (hasAudioCtx ? 'Web Audio pronto' : 'AUSENTE (usará WAV)'),
+            ok: hasAudioCtx
+          },
+          {
+            k: 'AudioContext / webkit',
+            v: `${typeof window.AudioContext} / ${typeof window.webkitAudioContext}`,
+            ok: hasAudioCtx
+          },
+          {
+            k: 'AudioSession API',
+            v: navigator.audioSession ? `OK (${navigator.audioSession.type})` : 'Ausente',
+            ok: Boolean(navigator.audioSession)
+          },
+          {
+            k: 'SpeechRecognition',
+            v: `${SpeechRecCtor ? 'Suportado' : 'AUSENTE'} (${typeof window.SpeechRecognition}/${typeof window.webkitSpeechRecognition})`,
+            ok: Boolean(SpeechRecCtor)
+          },
+          {
+            k: 'getUserMedia (Hum)',
+            v: (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? `Disponível (${micPerm})` : `AUSENTE (mediaDevices=${typeof navigator.mediaDevices})`,
+            ok: Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && micPerm !== 'denied'
+          },
+          {
+            k: 'Execução em iframe',
+            v: inIframe ? 'Sim (pode bloquear mic/áudio)' : 'Não (página direta)',
+            ok: !inIframe
+          },
+          {
+            k: 'Status / Último erro',
+            v: `${session.iosRecoveries} rec.${audioFallbackReason ? ' · ' + audioFallbackReason : ''}${session.lastError ? ' · ' + session.lastError : ''}`,
+            ok: !audioFallbackReason && !session.lastError
+          }
+        ];
+
+        lastDiagText = [
+          `UA: ${navigator.userAgent}`,
+          ...rows.map(r => `${r.k}: ${r.v}`)
+        ].join('\n');
+
+        const allCriticalOk = rows[0].ok && rows[2].ok && rows[5].ok && rows[6].ok;
+        getEl('iosBadgeDot').className = 'inline-block w-1.5 h-1.5 rounded-full ml-1 align-middle ' + (allCriticalOk ? 'bg-[var(--success)]' : 'bg-[var(--warning)]');
+
+        getEl('diagGrid').innerHTML = rows.map(r => `
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-2 flex items-start justify-between gap-2">
+            <span class="text-[var(--muted-foreground)]">${r.k}</span>
+            <span class="font-mono text-right break-words ${r.ok ? 'text-[var(--success)]' : 'text-[var(--warning)]'}">${escapeHtml(r.v)}</span>
+          </div>
+        `).join('');
+      }
+
+      /* =====================================================================
+       * 11. EVENT WIRING
+       * =================================================================== */
+      getEl('btnPlay').addEventListener('click', togglePlay);
+      getEl('btnVoice').addEventListener('click', toggleVoice);
+      getEl('btnHum').addEventListener('click', toggleHum);
+      getEl('btnAudioBadge').addEventListener('click', () => {
+        switchTab('ios');
+        renderDiagnostics();
+      });
+
+      const copyBtn = getEl('btnCopyDiag');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', async () => {
+          await renderDiagnostics();
+          try {
+            await navigator.clipboard.writeText(lastDiagText);
+            copyBtn.textContent = 'Diagnóstico copiado!';
+          } catch (_) {
+            window.prompt('Copie o diagnóstico:', lastDiagText);
+          }
+          setTimeout(() => { copyBtn.textContent = 'Copiar diagnóstico completo'; }, 1800);
+        });
+      }
+
+      getEl('cmdForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = getEl('cmdInput');
+        if (inp.value.trim()) {
+          ensureAudioUnlockedSync();
+          handleCommand(inp.value, 'text.prompt');
+          inp.value = '';
+        }
+      });
+
+      document.querySelectorAll('.chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          ensureAudioUnlockedSync();
+          handleCommand(btn.dataset.cmd, 'voice.prompt');
+        });
+      });
+
+      document.querySelectorAll('.style-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          ensureAudioUnlockedSync();
+          session.style = btn.dataset.style;
+          logEvent('compose.set_style', `Estilo: ${session.style}`, { style: session.style });
+          renderAllUI();
+        });
+      });
+
+      document.querySelectorAll('.prog-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          ensureAudioUnlockedSync();
+          session.progId = btn.dataset.prog;
+          const p = PROGRESSIONS[session.progId];
+          logEvent('compose.set_progression', `Progressão: ${p.key}`, { chords: p.chords.map(c => c.name) });
+          renderAllUI();
+        });
+      });
+
+      getEl('bpmSlider').addEventListener('input', (e) => {
+        session.bpm = parseInt(e.target.value, 10);
+        getEl('bpmVal').textContent = `${session.bpm} BPM`;
+        const prog = PROGRESSIONS[session.progId] || PROGRESSIONS.demo;
+        getEl('sessionSummary').textContent = `${prog.key} · ${session.bpm} BPM · ${session.style}`;
+        schedulePcmRebuild();
+      });
+
+      getEl('filterSlider').addEventListener('input', (e) => {
+        session.filterPct = parseInt(e.target.value, 10);
+        applyFilter();
+      });
+
+      getEl('btnClearStream').addEventListener('click', () => {
+        session.stream = [];
+        renderStream();
+      });
+
+      getEl('btnToggleStreamOverlay').addEventListener('click', () => {
+        getEl('stageJsonOverlay').classList.toggle('hidden');
+      });
+
+      // Fullscreen projection mode
+      function setFullscreen(on) {
+        const wrap = getEl('stageWrap');
+        const exitBtn = getEl('btnExitFs');
+        if (on) {
+          wrap.classList.add('stage-fs');
+          exitBtn.classList.remove('hidden');
+          if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
+        } else {
+          wrap.classList.remove('stage-fs');
+          exitBtn.classList.add('hidden');
+          if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        }
+        setTimeout(resizeCanvas, 60);
+      }
+      getEl('btnFullscreen').addEventListener('click', () => setFullscreen(true));
+      getEl('btnExitFs').addEventListener('click', () => setFullscreen(false));
+
+      // Tabs
+      function switchTab(id) {
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        getEl(`tab-${id}`).classList.remove('hidden');
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          const active = b.dataset.tab === id;
+          b.className = 'tab-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap ' + (
+            active ? 'bg-[var(--primary)] text-[var(--primary-foreground)]'
+                   : 'bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)]'
+          );
+        });
+      }
+      document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => {
+        switchTab(b.dataset.tab);
+        if (b.dataset.tab === 'ios') renderDiagnostics();
+      }));
+
+      // iOS settings buttons
+      getEl('btnRunDiag').addEventListener('click', renderDiagnostics);
+      getEl('audioSessionMode').addEventListener('change', () => {
+        syncAudioSessionForMic();
+        renderDiagnostics();
+      });
+      getEl('micGainCompToggle').addEventListener('change', updateMasterGainForMic);
+      getEl('btnRecoverAudio').addEventListener('click', () => {
+        ensureAudioUnlockedSync();
+        attemptAudioRecovery('manual');
+        renderDiagnostics();
+      });
+      getEl('btnProbeMic').addEventListener('click', async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          logEvent('ios.probe', 'getUserMedia indisponível', null);
+          renderDiagnostics();
+          return;
+        }
+        try {
+          const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+          s.getTracks().forEach(t => t.stop());
+          session.lastError = null;
+          setStatus('Permissão de microfone concedida!', 'playing');
+          logEvent('ios.probe', 'Microfone OK e liberado', null);
+          // Re-flip to playback cleanly after probe
+          setAudioSessionType('playback');
+        } catch (err) {
+          session.lastError = err.name;
+          setStatus(`Permissão negada (${err.name})`, 'error');
+          logEvent('ios.probe', `Falha: ${err.name}`, null);
+        }
+        renderDiagnostics();
+      });
+
+      // Auto-recover AudioContext when returning to Safari tab on iPhone
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && session.isPlaying) {
+          attemptAudioRecovery('visibilitychange');
+        }
+      });
+      window.addEventListener('pageshow', () => {
+        if (session.isPlaying) attemptAudioRecovery('pageshow');
+      });
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('themechange', () => { renderAllUI(); });
+
+      // Init
+      renderAllUI();
+      logEvent('session.init', 'Helium · 3D Studio pronto (iOS-safe Web Audio)', {
+        key: 'D minor',
+        bpm: 122,
+        secure: window.isSecureContext,
+        protocol: location.protocol,
+        hasAudioCtx: Boolean(window.AudioContext || window.webkitAudioContext)
+      });
+      if (!window.isSecureContext) {
+        setStatus('Sem HTTPS — voz/mic bloqueados neste viewer (use Safari + HTTPS)', 'error');
+        getEl('micStateLabel').textContent = 'Bloqueado: abra em HTTPS no Safari do iPhone';
+      }
+      resizeCanvas();
+      renderDiagnostics();
+      requestAnimationFrame(drawVisualizer);
+    })();
+  </script>
+</body>
+</html>
