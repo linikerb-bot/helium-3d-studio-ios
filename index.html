@@ -79,11 +79,14 @@
       <div class="flex items-center gap-2 min-w-0">
         <span class="inline-flex h-2.5 w-2.5 rounded-full bg-[var(--primary)] shrink-0" id="headerDot"></span>
         <div class="min-w-0">
-          <h1 class="text-sm font-semibold tracking-tight leading-tight truncate">Helium · 3D Studio</h1>
+          <h1 class="text-sm font-semibold tracking-tight leading-tight truncate">Helium · 3D Studio <span class="text-xs font-mono font-normal text-[var(--muted-foreground)]">v2.1</span></h1>
           <p class="text-xs text-[var(--muted-foreground)] leading-tight font-mono tabular-nums truncate" id="sessionSummary">D minor · 122 BPM · disco</p>
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnTestBeep" type="button" title="Testar saída de som" class="px-2 py-1 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] active:scale-95 transition">
+          Bip
+        </button>
         <button id="btnAudioBadge" type="button" class="px-2 py-1 rounded-full text-xs font-mono border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] active:scale-95 transition">
           OFF
         </button>
@@ -282,6 +285,14 @@
           <span class="text-[var(--muted-foreground)]">Compensar queda de volume iOS (+4 dB com mic)</span>
           <input id="micGainCompToggle" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4" />
         </label>
+        <label class="flex items-center justify-between gap-2 cursor-pointer">
+          <span class="text-[var(--muted-foreground)]">Bridge &lt;audio&gt; silencioso (Chrome iOS / Silencioso)</span>
+          <input id="unmuteBridgeToggle" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4" />
+        </label>
+        <label class="flex items-center justify-between gap-2 cursor-pointer">
+          <span class="text-[var(--muted-foreground)]">Forçar motor WAV (&lt;audio&gt;) — fallback Bluetooth/Chrome</span>
+          <input id="forceWavToggle" type="checkbox" class="accent-[var(--primary)] w-4 h-4" />
+        </label>
         <div class="flex gap-2 pt-1">
           <button id="btnProbeMic" type="button" class="flex-1 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-medium active:scale-95">
             Testar permissão Mic
@@ -290,25 +301,27 @@
             Reativar áudio
           </button>
         </div>
+        <button id="btnTestAudioFull" type="button" class="w-full px-3 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold active:scale-95">
+          Testar Bip (Web Audio + WAV)
+        </button>
         <button id="btnCopyDiag" type="button" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-medium active:scale-95">
           Copiar diagnóstico completo
         </button>
       </div>
 
       <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 space-y-1.5 text-xs text-[var(--muted-foreground)] leading-relaxed">
-        <p class="font-semibold text-[var(--foreground)]">Se aparecer "API não suportada" no iPhone:</p>
-        <p>• <strong>Modo de Isolamento (Lockdown Mode):</strong> em <em>Ajustes → Privacidade e Segurança → Modo de Isolamento</em>, o Safari desativa Web Audio e WebRTC. Quando isso ocorre, este estúdio ativa automaticamente o <strong>motor WAV de reserva</strong> para você ainda ouvir o som.</p>
-        <p>• <strong>Visualizador embutido (iframe/WebView):</strong> alguns apps removem <code>AudioContext</code>, <code>SpeechRecognition</code> e microfone dentro do preview. Abrir o HTML em <strong>HTTPS direto no Safari</strong> libera todos os recursos.</p>
+        <p class="font-semibold text-[var(--foreground)]">Dicas rápidas para Chrome iOS / Safari + AirPods Pro 3:</p>
+        <p>• <strong>Sem som no Chrome iOS:</strong> teste o botão <strong>Bip</strong>. Se não ouvir no modo principal, ative <strong>Forçar motor WAV (&lt;audio&gt;)</strong> acima ou abra o mesmo link no <strong>Safari</strong> (que tem suporte completo a <code>navigator.audioSession</code>).</p>
         <p>• <strong>AirPods Pro 3 / Bluetooth:</strong> ao ligar <strong>Voz</strong> ou <strong>Cantarolar</strong>, o iOS muda temporariamente o Bluetooth para modo <em>mãos-livres</em> (mic + áudio simultâneos). Ao desligar o mic, o estúdio volta para <code>playback</code> para restaurar o áudio estéreo.</p>
-        <p>• <strong>Chave Silencioso:</strong> no Safari (iOS 16.4+), <code>navigator.audioSession.type = 'playback'</code> permite tocar mesmo no silencioso.</p>
-        <p>• <strong>Sem HTML5 &lt;audio&gt; no modo principal:</strong> quando <code>AudioContext</code> está disponível, 100% do som sai por Web Audio puro para não travar o <code>SpeechRecognition</code>.</p>
+        <p>• <strong>Chave Silencioso / Botão de Ação:</strong> o bridge <code>&lt;audio&gt;</code> silencioso + <code>navigator.audioSession.type = 'playback'</code> contorna o mudo de Web Audio no iPhone.</p>
+        <p>• <strong>Se o Cantarolar falhar no Chrome iOS:</strong> use o botão <strong>Voz</strong> normalmente (e diga <em>"melodia lead"</em> para adicionar a faixa Melodia) ou teste o Cantarolar no Safari.</p>
       </div>
     </section>
 
   </div>
 
   <!-- Sticky Bottom Voice-First Transport Dock -->
-  <div id="bottomDock" class="fixed bottom-0 left-0 right-0 z-50 bg-[var(--card)]/95 backdrop-blur-md border-t border-[var(--border)] safe-pb">
+  <div id="bottomDock" class="fixed bottom-0 left-0 right-0 z-[70] bg-[var(--card)]/95 backdrop-blur-md border-t border-[var(--border)] safe-pb">
     <div class="max-w-2xl mx-auto px-3 pt-2.5 flex items-center justify-between gap-2.5">
       <button id="btnPlay" type="button" class="flex-1 h-12 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 bg-[var(--primary)] text-[var(--primary-foreground)] active:scale-[0.98] transition">
         <span id="playIcon">▶</span>
@@ -455,8 +468,13 @@
 
       const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
                     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+      const isCriOS = /CriOS/i.test(navigator.userAgent);
+      const isFxiOS = /FxiOS/i.test(navigator.userAgent);
+      const isSafari = !isCriOS && !isFxiOS && /Safari/i.test(navigator.userAgent);
       const isInApp = /FBAN|FBAV|Instagram|Line|Twitter|MicroMessenger|wv\)/i.test(navigator.userAgent);
+      let lastOutputPeak = 0;
+      let silentBridgeAudio = null;
+      let humFallbackCtx = null;
 
       const getEl = (id) => document.getElementById(id);
 
@@ -524,7 +542,10 @@
         }
         const fb = ctx.createGain();
         fb.gain.value = 0.35;
-        prev.connect(fb);
+        const fbDelay = ctx.createDelay(0.05);
+        fbDelay.delayTime.value = 0.004;
+        prev.connect(fbDelay);
+        fbDelay.connect(fb);
         fb.connect(stages[0]);
 
         input.connect(dry);
@@ -762,9 +783,114 @@
         pcmRebuildTimer = setTimeout(() => rebuildAndPlayPcm(true), 120);
       }
 
+      // Tiny silent PCM WAV (~0.1s at 8kHz mono) to keep iOS media playback route unmuted in Chrome iOS / Silent Mode
+      let silentBridgeUrl = null;
+      function getSilentWavUrl() {
+        if (silentBridgeUrl) return silentBridgeUrl;
+        const sr = 8000;
+        const samples = new Float32Array(800);
+        const wavBuf = encodeWav16(samples, sr);
+        const bytes = new Uint8Array(wavBuf);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        silentBridgeUrl = 'data:audio/wav;base64,' + btoa(bin);
+        return silentBridgeUrl;
+      }
+
+      function activateSilentUnmuteBridge() {
+        const cb = getEl('unmuteBridgeToggle');
+        if (!cb || !cb.checked || !isIOS) return;
+        try {
+          if (!silentBridgeAudio) {
+            silentBridgeAudio = new Audio();
+            silentBridgeAudio.loop = true;
+            silentBridgeAudio.playsInline = true;
+            silentBridgeAudio.setAttribute('playsinline', '');
+            silentBridgeAudio.setAttribute('webkit-playsinline', '');
+            silentBridgeAudio.src = getSilentWavUrl();
+            silentBridgeAudio.volume = 0.01;
+          }
+          const p = silentBridgeAudio.play();
+          if (p && p.catch) p.catch(() => {});
+        } catch (_) {}
+      }
+
+      function stopSilentUnmuteBridge() {
+        if (silentBridgeAudio) {
+          try { silentBridgeAudio.pause(); } catch (_) {}
+        }
+      }
+
+      function triggerTestBeep() {
+        // 1. Direct Web Audio 440 -> 880 Hz chime (bypasses filter, phaser, compressor)
+        const ok = ensureAudioUnlockedSync();
+        activateSilentUnmuteBridge();
+        if (ok && engineMode === 'webaudio' && audioCtx) {
+          try {
+            if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+            const t = audioCtx.currentTime + 0.01;
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(523.25, t);
+            osc.frequency.setValueAtTime(783.99, t + 0.11);
+            g.gain.setValueAtTime(0.001, t);
+            g.gain.linearRampToValueAtTime(0.32, t + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+            osc.connect(g);
+            g.connect(audioCtx.destination);
+            osc.start(t);
+            osc.stop(t + 0.36);
+            logEvent('audio.beep', `Bip Web Audio enviado (state=${audioCtx.state}, t=${audioCtx.currentTime.toFixed(2)}s)`, {
+              session: navigator.audioSession ? navigator.audioSession.type : 'n/a',
+              isCriOS
+            });
+            setStatus(`Bip enviado (${audioCtx.state}) — ouviu?`, 'playing');
+          } catch (err) {
+            logEvent('audio.beep_err', `Falha Web Audio beep: ${err.message}`, null);
+          }
+        }
+        // 2. Also play a short audible WAV chime via <audio> if in fallback/forceWav mode
+        if (engineMode === 'pcm-fallback' || (getEl('forceWavToggle') && getEl('forceWavToggle').checked)) {
+          try {
+            const sr = 16000;
+            const n = Math.floor(sr * 0.25);
+            const buf = new Float32Array(n);
+            for (let i = 0; i < n; i++) {
+              const t = i / sr;
+              const f = t < 0.12 ? 523.25 : 783.99;
+              buf[i] = Math.sin(2 * Math.PI * f * t) * Math.exp(-t * 8) * 0.45;
+            }
+            const wav = encodeWav16(buf, sr);
+            const bytes = new Uint8Array(wav);
+            let bin = '';
+            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            const chime = new Audio('data:audio/wav;base64,' + btoa(bin));
+            chime.playsInline = true;
+            chime.play().catch((e) => logEvent('audio.wav_beep_err', e.message, null));
+            logEvent('audio.wav_beep', 'Bip WAV (<audio>) enviado', null);
+          } catch (_) {}
+        }
+        renderDiagnostics();
+      }
+
       function ensureAudioUnlockedSync() {
-        // Must run synchronously inside a user gesture handler for iOS Safari!
+        // Must run synchronously inside a user gesture handler for iOS Safari / Chrome!
+        const forceWav = getEl('forceWavToggle') && getEl('forceWavToggle').checked;
+        if (forceWav) {
+          engineMode = 'pcm-fallback';
+          audioFallbackReason = 'Forçado manualmente (modo WAV <audio>)';
+          setAudioSessionType('playback');
+          updateAudioBadge();
+          return true;
+        }
+        if (engineMode === 'pcm-fallback' && audioCtx) {
+          engineMode = 'webaudio';
+          audioFallbackReason = '';
+        }
+
         setAudioSessionType(voiceWanted || humActive ? getEl('audioSessionMode').value : 'playback');
+        activateSilentUnmuteBridge();
 
         if (!audioCtx && engineMode !== 'pcm-fallback') {
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -1206,18 +1332,25 @@
             setStatus(`Tocando (WAV reserva) · ${session.bpm} BPM`, 'playing');
             logEvent('session.transport', 'Reprodução iniciada (motor WAV reserva)', { reason: audioFallbackReason });
           } else {
+            if (pcmAudio) { try { pcmAudio.pause(); } catch (_) {} }
+            activateSilentUnmuteBridge();
             nextNoteTime = audioCtx.currentTime + 0.04;
             if (schedulerTimer) clearInterval(schedulerTimer);
             schedulerTimer = setInterval(schedulerTick, 25);
             getEl('playIcon').textContent = '⏸';
             getEl('playLabel').textContent = 'Pausar';
             setStatus(`Tocando · ${session.bpm} BPM`, 'playing');
-            logEvent('session.transport', 'Reprodução iniciada (AudioContext puro)', { audioSession: navigator.audioSession ? navigator.audioSession.type : 'n/a' });
+            logEvent('session.transport', 'Reprodução iniciada (AudioContext puro)', {
+              audioSession: navigator.audioSession ? navigator.audioSession.type : 'n/a',
+              isCriOS,
+              bridge: Boolean(getEl('unmuteBridgeToggle') && getEl('unmuteBridgeToggle').checked)
+            });
           }
         } else {
           session.isPlaying = false;
           if (schedulerTimer) { clearInterval(schedulerTimer); schedulerTimer = null; }
           if (pcmAudio) { try { pcmAudio.pause(); } catch (_) {} }
+          stopSilentUnmuteBridge();
           getEl('playIcon').textContent = '▶';
           getEl('playLabel').textContent = 'Tocar';
           setStatus('Pausado · toque para continuar', 'idle');
@@ -1417,46 +1550,69 @@
       }
 
       async function startHum() {
-        if (voiceWanted || voiceActive) stopVoiceSession();
+        const hadVoice = voiceWanted || voiceActive;
+        if (hadVoice) stopVoiceSession();
         if (!ensureAudioUnlockedSync()) return;
 
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          setStatus('getUserMedia indisponível (use HTTPS no Safari)', 'error');
-          logEvent('hum.error', 'navigator.mediaDevices.getUserMedia indisponível', null);
+          setStatus('getUserMedia indisponível (tente no Safari)', 'error');
+          logEvent('hum.error', 'navigator.mediaDevices.getUserMedia indisponível', { isCriOS });
           return;
         }
 
+        // Wait briefly if SpeechRecognition was just torn down (prevents CriOS/AVAudioSession deadlock)
+        if (hadVoice) {
+          await new Promise(r => setTimeout(r, 240));
+        }
+
         try {
-          const constraints = {
-            audio: {
-              echoCancellation: getEl('echoToggle').checked,
-              noiseSuppression: true,
-              autoGainControl: false
-            }
-          };
-          humStream = await navigator.mediaDevices.getUserMedia(constraints);
+          try {
+            humStream = await navigator.mediaDevices.getUserMedia({
+              audio: {
+                echoCancellation: getEl('echoToggle').checked,
+                noiseSuppression: true,
+                autoGainControl: false
+              }
+            });
+          } catch (constraintErr) {
+            logEvent('hum.retry', `Retry com {audio:true} após ${constraintErr.name}`, null);
+            humStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          }
+
           humActive = true;
           humFirstCaptured = false;
           humLastStableMidi = null;
           humBufferCount = 0;
 
-          syncAudioSessionForMic();
-          if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+          let humCtx = audioCtx;
+          if (!humCtx) {
+            const Ctor = window.AudioContext || window.webkitAudioContext;
+            if (!Ctor) {
+              throw new Error('AudioContext ausente para análise de pitch');
+            }
+            if (!humFallbackCtx) humFallbackCtx = new Ctor();
+            humCtx = humFallbackCtx;
+          }
 
-          humSource = audioCtx.createMediaStreamSource(humStream);
-          humAnalyser = audioCtx.createAnalyser();
+          syncAudioSessionForMic();
+          if (humCtx.state !== 'running') {
+            await humCtx.resume().catch(() => {});
+          }
+
+          humSource = humCtx.createMediaStreamSource(humStream);
+          humAnalyser = humCtx.createAnalyser();
           humAnalyser.fftSize = 2048;
           humBuf = new Float32Array(humAnalyser.fftSize);
           humSource.connect(humAnalyser); // NOT connected to destination -> zero feedback!
 
           updateVoiceUI();
           setStatus('Cantarole uma melodia! Notas entram na faixa Melodia', 'mic');
-          logEvent('hum.start', 'Captura de melodia ativa (autocorrelação)', { sampleRate: audioCtx.sampleRate });
+          logEvent('hum.start', 'Captura de melodia ativa (autocorrelação)', { sampleRate: humCtx.sampleRate, isCriOS });
 
           const loop = () => {
             if (!humActive || !humAnalyser) return;
             humAnalyser.getFloatTimeDomainData(humBuf);
-            const res = detectPitch(humBuf, audioCtx.sampleRate);
+            const res = detectPitch(humBuf, humCtx.sampleRate);
             const pct = Math.min(100, Math.round(res.rms * 520));
             getEl('micMeterBar').style.width = `${pct}%`;
 
@@ -1489,7 +1645,9 @@
                   if (session.topLineNotes.length > 10) session.topLineNotes.shift();
 
                   // Immediate subtle preview visual
-                  visualEvents.push({ time: audioCtx.currentTime, type: 'lead', track: 'topLine', lane: 3, pitch: qMidi });
+                  const visT = audioCtx ? audioCtx.currentTime : (performance.now() / 1000);
+                  visualEvents.push({ time: visT, type: 'lead', track: 'topLine', lane: 3, pitch: qMidi });
+                  schedulePcmRebuild();
                   logEvent('transcribe.vocal_melody', `${name} (${res.freq.toFixed(1)} Hz)`, {
                     inst: 'lead_synth',
                     track: 'topLine',
@@ -1515,10 +1673,10 @@
           humRaf = requestAnimationFrame(loop);
         } catch (err) {
           humActive = false;
-          session.lastError = `getUserMedia: ${err.name}`;
+          session.lastError = `hum: ${err.name || 'Error'} ${err.message || ''}`.trim();
           updateVoiceUI();
-          setStatus(`Erro microfone (${err.name}): verifique permissões iOS`, 'error');
-          logEvent('hum.error', `${err.name}: ${err.message}`, null);
+          setStatus(`Cantarolar falhou (${err.name || 'erro'}) — use Voz ou teste no Safari`, 'error');
+          logEvent('hum.error', `${err.name}: ${err.message}`, { isCriOS });
           renderDiagnostics();
         }
       }
@@ -1793,6 +1951,7 @@
             sum += v * v;
           }
           audioLevel = Math.sqrt(sum / timeDomainData.length);
+          lastOutputPeak = Math.max(audioLevel, lastOutputPeak * 0.92);
         } else if (engineMode === 'pcm-fallback' && session.isPlaying) {
           const stepDur = 60.0 / session.bpm / 4.0;
           const elapsedSec = pcmAudio && !isNaN(pcmAudio.currentTime) ? pcmAudio.currentTime : ((now - pcmStartMs) / 1000);
@@ -2106,6 +2265,8 @@
         const inIframe = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
         const hasAudioCtx = Boolean(window.AudioContext || window.webkitAudioContext);
         const proto = location.protocol || 'n/a';
+        const browserName = isCriOS ? 'Chrome iOS (CriOS)' : isFxiOS ? 'Firefox iOS' : isSafari ? 'Safari' : isInApp ? 'WebView' : 'Browser';
+        const ctxClock = audioCtx ? `${audioCtx.currentTime.toFixed(1)}s · pico ${Math.round(lastOutputPeak * 100)}%` : 'não iniciado';
         const rows = [
           {
             k: 'Contexto HTTPS',
@@ -2114,23 +2275,28 @@
           },
           {
             k: 'Dispositivo / Browser',
-            v: `${isIOS ? 'iOS' : 'Outro'} · ${isSafari ? 'Safari' : isInApp ? 'WebView' : 'Browser'}`,
+            v: `${isIOS ? 'iOS' : 'Outro'} · ${browserName}`,
             ok: !isInApp
           },
           {
             k: 'Motor de áudio ativo',
-            v: engineMode === 'pcm-fallback' ? 'WAV reserva (sem AudioContext)' : audioCtx ? `Web Audio (${audioCtx.state})` : (hasAudioCtx ? 'Web Audio pronto' : 'AUSENTE (usará WAV)'),
-            ok: hasAudioCtx
+            v: engineMode === 'pcm-fallback' ? 'WAV (<audio>)' : audioCtx ? `Web Audio (${audioCtx.state})` : (hasAudioCtx ? 'Web Audio pronto' : 'AUSENTE (WAV)'),
+            ok: hasAudioCtx && (!audioCtx || audioCtx.state === 'running')
           },
           {
-            k: 'AudioContext / webkit',
-            v: `${typeof window.AudioContext} / ${typeof window.webkitAudioContext}`,
-            ok: hasAudioCtx
+            k: 'Clock / Saída Web Audio',
+            v: ctxClock,
+            ok: Boolean(audioCtx && audioCtx.state === 'running' && lastOutputPeak > 0.001)
           },
           {
             k: 'AudioSession API',
             v: navigator.audioSession ? `OK (${navigator.audioSession.type})` : 'Ausente',
             ok: Boolean(navigator.audioSession)
+          },
+          {
+            k: 'Bridge <audio> silencioso',
+            v: (getEl('unmuteBridgeToggle') && getEl('unmuteBridgeToggle').checked) ? (silentBridgeAudio && !silentBridgeAudio.paused ? 'Ativo' : 'Pronto (liga no Tocar)') : 'Desativado',
+            ok: true
           },
           {
             k: 'SpeechRecognition',
@@ -2143,11 +2309,6 @@
             ok: Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && micPerm !== 'denied'
           },
           {
-            k: 'Execução em iframe',
-            v: inIframe ? 'Sim (pode bloquear mic/áudio)' : 'Não (página direta)',
-            ok: !inIframe
-          },
-          {
             k: 'Status / Último erro',
             v: `${session.iosRecoveries} rec.${audioFallbackReason ? ' · ' + audioFallbackReason : ''}${session.lastError ? ' · ' + session.lastError : ''}`,
             ok: !audioFallbackReason && !session.lastError
@@ -2156,10 +2317,11 @@
 
         lastDiagText = [
           `UA: ${navigator.userAgent}`,
+          `inIframe: ${inIframe}`,
           ...rows.map(r => `${r.k}: ${r.v}`)
         ].join('\n');
 
-        const allCriticalOk = rows[0].ok && rows[2].ok && rows[5].ok && rows[6].ok;
+        const allCriticalOk = rows[0].ok && hasAudioCtx && rows[6].ok && rows[7].ok;
         getEl('iosBadgeDot').className = 'inline-block w-1.5 h-1.5 rounded-full ml-1 align-middle ' + (allCriticalOk ? 'bg-[var(--success)]' : 'bg-[var(--warning)]');
 
         getEl('diagGrid').innerHTML = rows.map(r => `
@@ -2176,6 +2338,28 @@
       getEl('btnPlay').addEventListener('click', togglePlay);
       getEl('btnVoice').addEventListener('click', toggleVoice);
       getEl('btnHum').addEventListener('click', toggleHum);
+      getEl('btnTestBeep').addEventListener('click', triggerTestBeep);
+      getEl('btnTestAudioFull').addEventListener('click', triggerTestBeep);
+      getEl('forceWavToggle').addEventListener('change', (e) => {
+        const wasPlaying = session.isPlaying;
+        if (wasPlaying) togglePlay();
+        if (e.target.checked) {
+          engineMode = 'pcm-fallback';
+          audioFallbackReason = 'Forçado manualmente (modo WAV <audio>)';
+          logEvent('audio.mode', 'Modo WAV (<audio>) ativado manualmente', null);
+        } else {
+          engineMode = audioCtx ? 'webaudio' : 'pending';
+          audioFallbackReason = '';
+          logEvent('audio.mode', 'Retornado para Web Audio puro', null);
+        }
+        updateAudioBadge();
+        renderDiagnostics();
+      });
+      getEl('unmuteBridgeToggle').addEventListener('change', (e) => {
+        if (!e.target.checked) stopSilentUnmuteBridge();
+        else if (session.isPlaying) activateSilentUnmuteBridge();
+        renderDiagnostics();
+      });
       getEl('btnAudioBadge').addEventListener('click', () => {
         switchTab('ios');
         renderDiagnostics();
