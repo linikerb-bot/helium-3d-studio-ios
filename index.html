@@ -79,11 +79,14 @@
       <div class="flex items-center gap-2 min-w-0">
         <span class="inline-flex h-2.5 w-2.5 rounded-full bg-[var(--primary)] shrink-0" id="headerDot"></span>
         <div class="min-w-0">
-          <h1 class="text-sm font-semibold tracking-tight leading-tight truncate">Helium · 3D Studio <span class="text-xs font-mono font-normal text-[var(--muted-foreground)]">v2.2</span></h1>
+          <h1 class="text-sm font-semibold tracking-tight leading-tight truncate">Helium · 3D Studio <span class="text-xs font-mono font-normal text-[var(--muted-foreground)]">v2.3</span></h1>
           <p class="text-xs text-[var(--muted-foreground)] leading-tight font-mono tabular-nums truncate" id="sessionSummary">D minor · 122 BPM · disco</p>
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnAiBadge" type="button" title="Configurar IA Gemini Helium" class="px-2 py-1 rounded-full text-xs font-mono border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] active:scale-95 transition">
+          IA OFF
+        </button>
         <button id="btnTestBeep" type="button" title="Testar saída de som" class="px-2 py-1 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] active:scale-95 transition">
           Bip
         </button>
@@ -156,6 +159,9 @@
     <nav class="flex gap-1.5 overflow-x-auto no-scrollbar border-b border-[var(--border)] pb-2" role="tablist">
       <button type="button" data-tab="jam" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap bg-[var(--primary)] text-[var(--primary-foreground)]">
         Estúdio &amp; Voz
+      </button>
+      <button type="button" data-tab="ai" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)]">
+        IA Helium <span id="aiTabDot" class="inline-block w-1.5 h-1.5 rounded-full bg-[var(--muted-foreground)] ml-1 align-middle"></span>
       </button>
       <button type="button" data-tab="stream" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)]">
         JSON_STREAM <span id="streamCount" class="ml-1 font-mono opacity-75">0</span>
@@ -315,6 +321,82 @@
         <p>• <strong>AirPods Pro 3 / Bluetooth:</strong> ao ligar <strong>Voz</strong> ou <strong>Cantarolar</strong>, o iOS muda temporariamente o Bluetooth para modo <em>mãos-livres</em> (mic + áudio simultâneos). Ao desligar o mic, o estúdio volta para <code>playback</code> para restaurar o áudio estéreo.</p>
         <p>• <strong>Chave Silencioso / Botão de Ação:</strong> o bridge <code>&lt;audio&gt;</code> silencioso + <code>navigator.audioSession.type = 'playback'</code> contorna o mudo de Web Audio no iPhone.</p>
         <p>• <strong>Se o Cantarolar falhar no Chrome iOS:</strong> use o botão <strong>Voz</strong> normalmente (e diga <em>"melodia lead"</em> para adicionar a faixa Melodia) ou teste o Cantarolar no Safari.</p>
+      </div>
+    </section>
+
+    <!-- TAB: IA GEMINI HELIUM -->
+    <section id="tab-ai" class="tab-panel hidden space-y-3">
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 space-y-3 text-xs">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold">Gemini Helium · Produtor IA ao vivo</h2>
+            <p class="text-[var(--muted-foreground)] mt-0.5">Interpreta fala natural, lembra do contexto da música, compõe acordes e melodias reais e ignora conversa solta.</p>
+          </div>
+          <span id="aiStatusPill" class="px-2 py-0.5 rounded-full font-mono text-xs border border-[var(--border)] text-[var(--muted-foreground)] shrink-0">OFF</span>
+        </div>
+
+        <label class="flex items-center justify-between gap-2 cursor-pointer">
+          <span class="font-medium">Ativar Gemini Helium automaticamente</span>
+          <input id="aiEnabledToggle" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4" />
+        </label>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="aiApiKeyInput" class="text-[var(--muted-foreground)] font-medium">Chave da API (Google AI Studio — plano gratuito)</label>
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[var(--link)] underline">Gerar chave grátis ↗</a>
+          </div>
+          <div class="flex gap-2">
+            <input
+              id="aiApiKeyInput"
+              type="password"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              placeholder="Cole sua chave AIza... aqui"
+              class="flex-1 min-w-0 px-3 py-2 rounded-xl text-xs font-mono bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]"
+            />
+            <button id="btnToggleKeyVis" type="button" class="px-2.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] shrink-0 active:scale-95">
+              Ver
+            </button>
+          </div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            🔒 Sua chave fica salva <strong>somente no seu iPhone</strong> (<code>localStorage</code>) e fala direto com <code>generativelanguage.googleapis.com</code>. Ela nunca é enviada para o GitHub.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label class="flex flex-col gap-1">
+            <span class="text-[var(--muted-foreground)]">Modelo</span>
+            <input id="aiModelInput" type="text" value="gemini-helium" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] font-mono text-xs" />
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="text-[var(--muted-foreground)]">Raciocínio (velocidade ao vivo)</span>
+            <select id="aiThinkingLevel" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] text-xs">
+              <option value="minimal">minimal (mais rápido — ideal ao vivo)</option>
+              <option value="low">low (equilibrado)</option>
+              <option value="medium">medium (mais criativo)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="flex gap-2">
+          <button id="btnSaveTestAi" type="button" class="flex-1 px-3 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold active:scale-95">
+            Salvar &amp; Testar Helium
+          </button>
+          <button id="btnClearAiKey" type="button" class="px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] active:scale-95">
+            Remover
+          </button>
+        </div>
+
+        <div id="aiTestResult" class="text-xs font-mono text-[var(--muted-foreground)] hidden rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-2"></div>
+      </div>
+
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 space-y-1.5 text-xs text-[var(--muted-foreground)] leading-relaxed">
+        <p class="font-semibold text-[var(--foreground)]">Exemplos para falar com a IA ativada:</p>
+        <p>• <em>"Cria uma vibe noturna meio Daft Punk, mais lenta e com um baixo que vai crescendo"</em></p>
+        <p>• <em>"Inventa uma progressão de acordes mais triste e uma melodia aguda de sino por cima"</em></p>
+        <p>• <em>"Tira a bateria por enquanto e deixa só o órgão espacial girando"</em></p>
+        <p>• <em>"Caramba, ficou muito bom!"</em> → ele reconhece como elogio e <strong>não altera</strong> a música.</p>
       </div>
     </section>
 
@@ -1800,7 +1882,329 @@
         return Math.round(next * 100);
       }
 
+      /* =====================================================================
+       * 7B. GEMINI HELIUM LIVE AI PRODUCER (REST + STRUCTURED JSON)
+       * =================================================================== */
+      const AI_KEY_STORAGE = 'helium_gemini_api_key';
+      const AI_MODEL_STORAGE = 'helium_gemini_model';
+      const AI_THINK_STORAGE = 'helium_gemini_thinking';
+      const AI_ENABLED_STORAGE = 'helium_gemini_enabled';
+      let aiHistory = [];
+      let aiBusy = false;
+
+      function getAiConfig() {
+        let key = '';
+        let model = 'gemini-helium';
+        let thinking = 'minimal';
+        let enabled = true;
+        try {
+          key = (localStorage.getItem(AI_KEY_STORAGE) || '').trim();
+          model = (localStorage.getItem(AI_MODEL_STORAGE) || 'gemini-helium').trim() || 'gemini-helium';
+          thinking = localStorage.getItem(AI_THINK_STORAGE) || 'minimal';
+          enabled = localStorage.getItem(AI_ENABLED_STORAGE) !== 'false';
+        } catch (_) {}
+        return { key, model, thinking, enabled };
+      }
+
+      function updateAiBadges(stateOverride) {
+        const cfg = getAiConfig();
+        const active = Boolean(cfg.key && cfg.enabled);
+        const btn = getEl('btnAiBadge');
+        const dot = getEl('aiTabDot');
+        const pill = getEl('aiStatusPill');
+        const label = stateOverride === 'thinking' ? 'IA …' : active ? 'HELIUM' : 'IA OFF';
+
+        if (btn) {
+          btn.textContent = label;
+          btn.className = 'px-2 py-1 rounded-full text-xs font-mono border active:scale-95 transition ' + (
+            stateOverride === 'thinking'
+              ? 'border-[var(--accent)] bg-[var(--accent)]/20 text-[var(--accent)]'
+              : active
+                ? 'border-[var(--success)]/50 bg-[var(--success)]/15 text-[var(--success)]'
+                : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]'
+          );
+        }
+        if (dot) {
+          dot.className = 'inline-block w-1.5 h-1.5 rounded-full ml-1 align-middle ' + (
+            stateOverride === 'thinking' ? 'bg-[var(--accent)]' : active ? 'bg-[var(--success)]' : 'bg-[var(--muted-foreground)]'
+          );
+        }
+        if (pill) {
+          pill.textContent = stateOverride === 'thinking' ? 'PENSANDO' : active ? 'ATIVO' : 'OFF';
+          pill.className = 'px-2 py-0.5 rounded-full font-mono text-xs border shrink-0 ' + (
+            active ? 'border-[var(--success)]/50 bg-[var(--success)]/15 text-[var(--success)]'
+                   : 'border-[var(--border)] text-[var(--muted-foreground)]'
+          );
+        }
+      }
+
+      function buildAiSchema() {
+        return {
+          type: 'OBJECT',
+          properties: {
+            isChatter: { type: 'BOOLEAN' },
+            summary: { type: 'STRING' },
+            transport: { type: 'STRING', enum: ['none', 'play', 'pause'] },
+            style: { type: 'STRING', enum: ['disco', 'house', 'funk', 'techno'] },
+            bpm: { type: 'INTEGER' },
+            filterPct: { type: 'INTEGER' },
+            volumePct: { type: 'INTEGER' },
+            progressionId: { type: 'STRING', enum: ['demo', 'soul', 'night'] },
+            customKey: { type: 'STRING' },
+            customChords: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  name: { type: 'STRING' },
+                  root: { type: 'INTEGER' },
+                  notes: { type: 'ARRAY', items: { type: 'INTEGER' } }
+                },
+                required: ['name', 'root', 'notes']
+              }
+            },
+            drums: {
+              type: 'OBJECT',
+              properties: {
+                on: { type: 'BOOLEAN' },
+                patch: { type: 'STRING', enum: ['4on4', 'funk', 'minimal'] }
+              }
+            },
+            chords: {
+              type: 'OBJECT',
+              properties: {
+                on: { type: 'BOOLEAN' },
+                patch: { type: 'STRING', enum: ['disco', 'organ', 'piano', 'pad'] }
+              }
+            },
+            bass: {
+              type: 'OBJECT',
+              properties: {
+                on: { type: 'BOOLEAN' },
+                patch: { type: 'STRING', enum: ['octave', 'acid', 'deep'] }
+              }
+            },
+            arp: {
+              type: 'OBJECT',
+              properties: {
+                on: { type: 'BOOLEAN' },
+                patch: { type: 'STRING', enum: ['sparkle', 'pulse'] }
+              }
+            },
+            topLine: {
+              type: 'OBJECT',
+              properties: {
+                on: { type: 'BOOLEAN' },
+                patch: { type: 'STRING', enum: ['lead', 'bell'] }
+              }
+            },
+            fx: {
+              type: 'OBJECT',
+              properties: {
+                on: { type: 'BOOLEAN' },
+                patch: { type: 'STRING', enum: ['sweep', 'echo'] }
+              }
+            },
+            topLineNotes: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  step: { type: 'INTEGER' },
+                  midi: { type: 'INTEGER' },
+                  durSteps: { type: 'INTEGER' }
+                },
+                required: ['step', 'midi', 'durSteps']
+              }
+            }
+          },
+          required: ['isChatter', 'summary']
+        };
+      }
+
+      function snapshotSessionForAi() {
+        const prog = PROGRESSIONS[session.progId] || PROGRESSIONS.demo;
+        return {
+          style: session.style,
+          bpm: session.bpm,
+          filterPct: session.filterPct,
+          isPlaying: session.isPlaying,
+          key: prog.key,
+          progressionId: session.progId,
+          chords: prog.chords.map(c => c.name),
+          tracks: Object.fromEntries(Object.entries(session.tracks).map(([k, v]) => [k, { on: v.on, patch: v.patch }])),
+          topLineNotesCount: session.topLineNotes.length
+        };
+      }
+
+      function applyAiDirective(d, rawText, sourceEvent) {
+        const line = getEl('lastIntentLine');
+        if (d.isChatter) {
+          logEvent('helium.chatter', rawText, { reply: d.summary });
+          line.textContent = `Helium: ${d.summary || 'Registrado (sem alterar a música)'}`;
+          line.classList.remove('hidden');
+          return;
+        }
+
+        const changes = [];
+        if (d.transport === 'play' && !session.isPlaying) { togglePlay(); changes.push('play'); }
+        if (d.transport === 'pause' && session.isPlaying) { togglePlay(); changes.push('pause'); }
+        if (d.style && ['disco', 'house', 'funk', 'techno'].includes(d.style)) {
+          session.style = d.style;
+          changes.push(`style:${d.style}`);
+        }
+        if (typeof d.bpm === 'number' && !isNaN(d.bpm)) {
+          session.bpm = Math.max(85, Math.min(145, Math.round(d.bpm)));
+          getEl('bpmSlider').value = session.bpm;
+          changes.push(`${session.bpm}bpm`);
+        }
+        if (typeof d.filterPct === 'number' && !isNaN(d.filterPct)) {
+          session.filterPct = Math.max(15, Math.min(100, Math.round(d.filterPct)));
+          getEl('filterSlider').value = session.filterPct;
+          applyFilter();
+          changes.push(`filtro:${session.filterPct}%`);
+        }
+        if (typeof d.volumePct === 'number' && !isNaN(d.volumePct)) {
+          applyVolumePct(Math.max(0.2, Math.min(1.0, d.volumePct / 100)), true);
+          changes.push(`vol:${Math.round(d.volumePct)}%`);
+        }
+        if (Array.isArray(d.customChords) && d.customChords.length === 4) {
+          const valid = d.customChords.every(c => c && typeof c.name === 'string' && typeof c.root === 'number' && Array.isArray(c.notes) && c.notes.length >= 2);
+          if (valid) {
+            const sanitized = d.customChords.map(c => ({
+              name: c.name.slice(0, 12),
+              root: Math.max(36, Math.min(64, Math.round(c.root))),
+              notes: c.notes.slice(0, 5).map(n => Math.max(48, Math.min(76, Math.round(n))))
+            }));
+            const rootPc = ((sanitized[0].root % 12) + 12) % 12;
+            PROGRESSIONS.custom = {
+              key: (d.customKey || sanitized[0].name).slice(0, 18),
+              rootPc,
+              scale: [0, 2, 3, 5, 7, 9, 10],
+              chords: sanitized
+            };
+            session.progId = 'custom';
+            changes.push(`acordes:${sanitized.map(c => c.name).join('-')}`);
+          }
+        } else if (d.progressionId && PROGRESSIONS[d.progressionId]) {
+          session.progId = d.progressionId;
+          changes.push(`prog:${d.progressionId}`);
+        }
+
+        for (const k of ['drums', 'chords', 'bass', 'arp', 'topLine', 'fx']) {
+          const u = d[k];
+          if (!u || typeof u !== 'object') continue;
+          const tr = session.tracks[k];
+          if (typeof u.on === 'boolean') tr.on = u.on;
+          if (u.patch && tr.patches.includes(u.patch)) tr.patch = u.patch;
+          changes.push(`${k}:${tr.on ? tr.patch : 'off'}`);
+        }
+
+        if (Array.isArray(d.topLineNotes) && d.topLineNotes.length > 0) {
+          session.topLineNotes = d.topLineNotes
+            .slice(0, 12)
+            .map(n => {
+              const midi = Math.max(55, Math.min(84, Math.round(n.midi)));
+              return {
+                step: Math.max(0, Math.min(15, Math.round(n.step))),
+                midi,
+                durSteps: Math.max(1, Math.min(6, Math.round(n.durSteps || 2))),
+                beat: (n.durSteps || 2) >= 4 ? '1/4' : '1/8',
+                hz: Number(midiToFreq(midi).toFixed(1))
+              };
+            });
+          if (!d.topLine || typeof d.topLine.on !== 'boolean') session.tracks.topLine.on = true;
+          changes.push(`melodia(${session.topLineNotes.length} notas)`);
+        }
+
+        logEvent('helium.apply', `${d.summary || rawText}`, { source: sourceEvent, changes });
+        line.textContent = `✦ Helium: ${d.summary || changes.join(' · ')}`;
+        line.classList.remove('hidden');
+        setStatus(session.isPlaying ? `✦ ${d.summary || changes.slice(0, 3).join(' · ')}` : `✦ Atualizado! Toque em Tocar`, session.isPlaying ? 'playing' : 'idle');
+        renderAllUI();
+      }
+
+      async function callGeminiHelium(text, sourceEvent) {
+        const cfg = getAiConfig();
+        if (!cfg.key || !cfg.enabled) return false;
+
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.key)}`;
+        const sysPrompt =
+          'Você é o produtor musical IA do estúdio interativo "Helium · 3D Composer Studio" (Web Audio ao vivo). ' +
+          'Interprete o pedido natural do usuário (em português ou inglês) considerando o estado atual da sessão e o histórico recente. ' +
+          'Se for apenas conversa/elogio/reação ("que massa", "gostei", "legal") sem pedido musical, retorne isChatter: true e NÃO altere nada. ' +
+          'Se for um pedido musical (inclusive vibes abstratas como "noite chuvosa tipo Daft Punk", "mais triste", "surpreende", "só o órgão girando"), ' +
+          'combine livremente estilo, BPM (85–145), filtro (15–100), faixas (drums, chords, bass, arp, topLine, fx), patches, progressão customizada de 4 compassos (customChords com MIDI notes 48–76) e melodia (topLineNotes com step 0–15, midi 55–84, durSteps 1–6). ' +
+          'Devolva sempre summary curto e natural em português (máx. 12 palavras).';
+
+        const recent = aiHistory.slice(-4).map(h => `Usuário: "${h.user}" → ${h.summary}`).join('\n');
+        const userMsg =
+          `Estado atual:\n${JSON.stringify(snapshotSessionForAi())}\n` +
+          (recent ? `\nHistórico recente:\n${recent}\n` : '') +
+          `\nPedido agora: "${text}"`;
+
+        const body = {
+          systemInstruction: { parts: [{ text: sysPrompt }] },
+          contents: [{ role: 'user', parts: [{ text: userMsg }] }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: buildAiSchema(),
+            thinkingConfig: { thinkingLevel: cfg.thinking || 'minimal' }
+          }
+        };
+
+        aiBusy = true;
+        updateAiBadges('thinking');
+        const line = getEl('lastIntentLine');
+        line.textContent = `✦ Helium interpretando "${text}"…`;
+        line.classList.remove('hidden');
+
+        try {
+          const t0 = performance.now();
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const msg = (data && data.error && data.error.message) ? data.error.message : `HTTP ${res.status}`;
+            throw new Error(msg);
+          }
+          const rawJson = data?.candidates?.[0]?.content?.parts?.find(p => p.text)?.text;
+          if (!rawJson) throw new Error('Resposta vazia da IA');
+          const directive = JSON.parse(rawJson);
+          const ms = Math.round(performance.now() - t0);
+          aiHistory.push({ user: text, summary: directive.summary || '' });
+          if (aiHistory.length > 8) aiHistory.shift();
+          logEvent('helium.latency', `${cfg.model} (${cfg.thinking}) respondeu em ${ms} ms`, null);
+          applyAiDirective(directive, text, sourceEvent);
+          return true;
+        } catch (err) {
+          logEvent('helium.error', `Falha IA → fallback local: ${err.message}`, null);
+          line.textContent = `⚠ IA indisponível (${err.message.slice(0, 60)}) — usando modo local`;
+          line.classList.remove('hidden');
+          return false;
+        } finally {
+          aiBusy = false;
+          updateAiBadges();
+        }
+      }
+
       function handleCommand(raw, sourceEvent = 'voice.prompt') {
+        const text = String(raw || '').trim();
+        if (!text) return;
+        const cfg = getAiConfig();
+        if (cfg.key && cfg.enabled) {
+          callGeminiHelium(text, sourceEvent).then(ok => {
+            if (!ok) handleCommandLocal(text, sourceEvent);
+          });
+          return;
+        }
+        handleCommandLocal(text, sourceEvent);
+      }
+
+      function handleCommandLocal(raw, sourceEvent = 'voice.prompt') {
         const text = String(raw || '').trim();
         if (!text) return;
         const low = normalizePt(text);
@@ -2817,8 +3221,107 @@
       window.addEventListener('resize', resizeCanvas);
       window.addEventListener('themechange', () => { renderAllUI(); });
 
+      // IA Helium settings wiring
+      function syncAiInputsFromStorage() {
+        const cfg = getAiConfig();
+        if (getEl('aiApiKeyInput')) getEl('aiApiKeyInput').value = cfg.key;
+        if (getEl('aiModelInput')) getEl('aiModelInput').value = cfg.model;
+        if (getEl('aiThinkingLevel')) getEl('aiThinkingLevel').value = cfg.thinking;
+        if (getEl('aiEnabledToggle')) getEl('aiEnabledToggle').checked = cfg.enabled;
+        updateAiBadges();
+      }
+
+      if (getEl('btnAiBadge')) {
+        getEl('btnAiBadge').addEventListener('click', () => {
+          switchTab('ai');
+          syncAiInputsFromStorage();
+        });
+      }
+      if (getEl('btnToggleKeyVis')) {
+        getEl('btnToggleKeyVis').addEventListener('click', () => {
+          const inp = getEl('aiApiKeyInput');
+          const showing = inp.type === 'text';
+          inp.type = showing ? 'password' : 'text';
+          getEl('btnToggleKeyVis').textContent = showing ? 'Ver' : 'Ocultar';
+        });
+      }
+      if (getEl('aiEnabledToggle')) {
+        getEl('aiEnabledToggle').addEventListener('change', (e) => {
+          try { localStorage.setItem(AI_ENABLED_STORAGE, e.target.checked ? 'true' : 'false'); } catch (_) {}
+          updateAiBadges();
+        });
+      }
+      if (getEl('aiThinkingLevel')) {
+        getEl('aiThinkingLevel').addEventListener('change', (e) => {
+          try { localStorage.setItem(AI_THINK_STORAGE, e.target.value); } catch (_) {}
+        });
+      }
+      if (getEl('aiModelInput')) {
+        getEl('aiModelInput').addEventListener('change', (e) => {
+          try { localStorage.setItem(AI_MODEL_STORAGE, e.target.value.trim() || 'gemini-helium'); } catch (_) {}
+        });
+      }
+      if (getEl('btnClearAiKey')) {
+        getEl('btnClearAiKey').addEventListener('click', () => {
+          try { localStorage.removeItem(AI_KEY_STORAGE); } catch (_) {}
+          if (getEl('aiApiKeyInput')) getEl('aiApiKeyInput').value = '';
+          aiHistory = [];
+          const resEl = getEl('aiTestResult');
+          resEl.textContent = 'Chave removida deste iPhone. Voltando ao modo local.';
+          resEl.classList.remove('hidden');
+          updateAiBadges();
+        });
+      }
+      if (getEl('btnSaveTestAi')) {
+        getEl('btnSaveTestAi').addEventListener('click', async () => {
+          const key = (getEl('aiApiKeyInput').value || '').trim();
+          const model = (getEl('aiModelInput').value || 'gemini-helium').trim() || 'gemini-helium';
+          const thinking = getEl('aiThinkingLevel').value || 'minimal';
+          const resEl = getEl('aiTestResult');
+          resEl.classList.remove('hidden');
+          if (!key) {
+            resEl.textContent = 'Cole uma chave AIza... do Google AI Studio primeiro.';
+            return;
+          }
+          try {
+            localStorage.setItem(AI_KEY_STORAGE, key);
+            localStorage.setItem(AI_MODEL_STORAGE, model);
+            localStorage.setItem(AI_THINK_STORAGE, thinking);
+            localStorage.setItem(AI_ENABLED_STORAGE, 'true');
+            if (getEl('aiEnabledToggle')) getEl('aiEnabledToggle').checked = true;
+          } catch (_) {}
+          updateAiBadges('thinking');
+          resEl.textContent = `Testando ${model} (${thinking})…`;
+          try {
+            const t0 = performance.now();
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+            const resp = await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: 'Responda apenas: OK' }] }],
+                generationConfig: { thinkingConfig: { thinkingLevel: thinking } }
+              })
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+              throw new Error(data?.error?.message || `HTTP ${resp.status}`);
+            }
+            const ms = Math.round(performance.now() - t0);
+            resEl.textContent = `✓ Conectado ao ${model} em ${ms} ms! Agora fale naturalmente no botão Voz.`;
+            logEvent('helium.connected', `${model} (${thinking}) conectado em ${ms} ms`, null);
+          } catch (err) {
+            resEl.textContent = `Erro ao conectar: ${err.message}`;
+            logEvent('helium.test_error', err.message, null);
+          } finally {
+            updateAiBadges();
+          }
+        });
+      }
+
       // Init
       renderAllUI();
+      syncAiInputsFromStorage();
       logEvent('session.init', 'Helium · 3D Studio pronto (iOS-safe Web Audio)', {
         key: 'D minor',
         bpm: 122,
