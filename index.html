@@ -79,7 +79,7 @@
       <div class="flex items-center gap-2 min-w-0">
         <span class="inline-flex h-2.5 w-2.5 rounded-full bg-[var(--primary)] shrink-0" id="headerDot"></span>
         <div class="min-w-0">
-          <h1 class="text-sm font-semibold tracking-tight leading-tight truncate">Helium · 3D Studio <span class="text-xs font-mono font-normal text-[var(--muted-foreground)]">v2.1</span></h1>
+          <h1 class="text-sm font-semibold tracking-tight leading-tight truncate">Helium · 3D Studio <span class="text-xs font-mono font-normal text-[var(--muted-foreground)]">v2.2</span></h1>
           <p class="text-xs text-[var(--muted-foreground)] leading-tight font-mono tabular-nums truncate" id="sessionSummary">D minor · 122 BPM · disco</p>
         </div>
       </div>
@@ -1363,6 +1363,24 @@
        * 5. VOICE RECOGNITION (iOS WEBKIT-SAFE, CONTINUOUS, NON-INTERRUPTING)
        * =================================================================== */
       const SpeechRecCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let interimDebounceTimer = null;
+      let lastDispatchedText = '';
+      let lastDispatchedAt = 0;
+
+      function dispatchVoiceText(rawText, isInterim = false) {
+        const clean = String(rawText || '').replace(/\s+/g, ' ').trim();
+        if (!clean) return;
+        const norm = clean.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.,!?;:]+/g, '').trim();
+        if (!norm) return;
+        const now = performance.now();
+        // Avoid double-executing when iOS emits isFinal right after our interim debounce fired
+        if (norm === lastDispatchedText && (now - lastDispatchedAt) < 4000) return;
+        lastDispatchedText = norm;
+        lastDispatchedAt = now;
+        getEl('liveTranscript').textContent = `“${clean}”`;
+        getEl('micMeterBar').style.width = '22%';
+        handleCommand(clean, isInterim ? 'voice.interim' : 'voice.prompt');
+      }
 
       function startVoiceSession(isRestart = false) {
         if (!SpeechRecCtor) {
@@ -1389,7 +1407,7 @@
         rec.lang = getEl('speechLang').value || 'pt-BR';
         rec.continuous = true;
         rec.interimResults = true;
-        rec.maxAlternatives = 1;
+        rec.maxAlternatives = 2;
         lastVoiceStartTs = performance.now();
 
         rec.onstart = () => {
@@ -1416,14 +1434,18 @@
             else interim += txt;
           }
           if (interim.trim()) {
-            getEl('liveTranscript').textContent = `“${interim.trim()}…”`;
+            const p = interim.trim();
+            getEl('liveTranscript').textContent = `“${p}…”`;
             getEl('micMeterBar').style.width = '78%';
+            clearTimeout(interimDebounceTimer);
+            // Fire after 1.05s of pause on iOS WebKit where isFinal may lag or never arrive
+            interimDebounceTimer = setTimeout(() => {
+              if (voiceWanted) dispatchVoiceText(p, true);
+            }, 1050);
           }
           if (finalText.trim()) {
-            const clean = finalText.trim();
-            getEl('liveTranscript').textContent = `“${clean}”`;
-            getEl('micMeterBar').style.width = '18%';
-            handleCommand(clean, 'voice.prompt');
+            clearTimeout(interimDebounceTimer);
+            dispatchVoiceText(finalText.trim(), false);
           }
         };
 
@@ -1482,6 +1504,7 @@
         voiceWanted = false;
         voiceActive = false;
         clearTimeout(voiceRestartTimer);
+        clearTimeout(interimDebounceTimer);
         if (recognition) {
           try { recognition.onend = null; recognition.stop(); } catch (_) {}
           recognition = null;
@@ -1699,168 +1722,444 @@
       }
 
       /* =====================================================================
-       * 7. NATURAL-LANGUAGE INTENT PARSER (GEMINI HELIUM STYLE)
+       * 7. SMART KEYWORD + FUZZY INTENT ENGINE (PT-BR / EN)
        * =================================================================== */
-      function handleCommand(raw, sourceEvent = 'voice.prompt') {
-        const text = raw.trim();
-        if (!text) return;
-        const low = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        const actions = [];
+      function normalizePt(s) {
+        return String(s || '')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[.,!?;:"'()\[\]{}]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
 
-        // Transport
-        if (/\b(pausa|pause|para|stop|silencio)\b/.test(low) && !/\b(tira|sem)\b/.test(low)) {
-          if (session.isPlaying) togglePlay();
-          actions.push({ action: 'session.transport', state: 'paused' });
-        } else if (/\b(toca|play|continua|comeca|solta)\b/.test(low)) {
-          if (!session.isPlaying) togglePlay();
-          actions.push({ action: 'session.transport', state: 'playing' });
-        }
-
-        // Styles
-        if (/\bdisco\b/.test(low)) {
-          session.style = 'disco';
-          actions.push({ action: 'compose.set_style', style: 'disco' });
-        } else if (/\bhouse\b/.test(low)) {
-          session.style = 'house';
-          actions.push({ action: 'compose.set_style', style: 'house' });
-        } else if (/\bfunk\b/.test(low)) {
-          session.style = 'funk';
-          actions.push({ action: 'compose.set_style', style: 'funk' });
-        } else if (/\btechno\b/.test(low)) {
-          session.style = 'techno';
-          actions.push({ action: 'compose.set_style', style: 'techno' });
-        }
-
-        // Chords / patches
-        if (/\b(tira|sem|remove|muta).*(acorde|teclado|piano|orgao|pad|chord)\b/.test(low)) {
-          session.tracks.chords.on = false;
-          actions.push({ action: 'track.mute', track: 'chords' });
-        } else {
-          if (/\b(orgao|organ)\b/.test(low)) {
-            session.tracks.chords.on = true;
-            session.tracks.chords.patch = 'organ';
-            if (/phaser|efeito|espacial/.test(low)) session.tracks.fx.on = true;
-            actions.push({ action: 'synth.set_patch', track: 'chords', patch: 'organ', phaser: session.tracks.fx.on });
-          } else if (/\bpiano|rhodes|ep\b/.test(low)) {
-            session.tracks.chords.on = true;
-            session.tracks.chords.patch = 'piano';
-            actions.push({ action: 'synth.set_patch', track: 'chords', patch: 'piano' });
-          } else if (/\bpad|atmosf|suave\b/.test(low)) {
-            session.tracks.chords.on = true;
-            session.tracks.chords.patch = 'pad';
-            actions.push({ action: 'synth.set_patch', track: 'chords', patch: 'pad' });
-          } else if (/\b(acorde|harmony|chord|harmonia)\b/.test(low)) {
-            session.tracks.chords.on = true;
-            if (/disco/.test(low)) session.tracks.chords.patch = 'disco';
-            actions.push({ action: 'compose.generate_harmony', inst: session.tracks.chords.patch });
+      function parseSpokenBpm(low) {
+        const digit = low.match(/\b(8\d|9\d|1[0-5]\d)\s*(?:bpm|batidas?|por minuto)?\b/);
+        if (digit) {
+          const val = parseInt(digit[1], 10);
+          if (/\b(bpm|tempo|velocidade|batida|por minuto)\b/.test(low) || low.trim() === digit[1]) {
+            return Math.max(85, Math.min(145, val));
           }
         }
+        // Spoken Portuguese numbers (e.g. "cento e vinte e oito")
+        let base = 0;
+        if (/\bcem\b/.test(low)) base = 100;
+        else if (/\bcento\b/.test(low)) base = 100;
+        else if (/\bnoventa\b/.test(low)) base = 90;
+        else if (/\boitenta\b/.test(low)) base = 80;
+        if (base > 0) {
+          if (/\bdez\b/.test(low)) base += 10;
+          else if (/\bquinze\b/.test(low)) base += 15;
+          else if (/\bvinte\b/.test(low)) base += 20;
+          else if (/\btrinta\b/.test(low)) base += 30;
+          else if (/\bquarenta\b/.test(low)) base += 40;
+          if (/\b(dois|duas)\b/.test(low)) base += 2;
+          else if (/\btres\b/.test(low)) base += 3;
+          else if (/\bquatro\b/.test(low)) base += 4;
+          else if (/\bcinco\b/.test(low)) base += 5;
+          else if (/\bseis\b/.test(low)) base += 6;
+          else if (/\bsete\b/.test(low)) base += 7;
+          else if (/\boito\b/.test(low)) base += 8;
+          else if (/\bnove\b/.test(low)) base += 9;
+          else if (/\bum\b/.test(low) && /\be um\b/.test(low)) base += 1;
+          return Math.max(85, Math.min(145, base));
+        }
+        return null;
+      }
 
-        if (/\bphaser\b/.test(low) && !actions.some(a => a.phaser)) {
-          session.tracks.fx.on = !/\b(tira|sem|desliga)\b/.test(low);
-          actions.push({ action: 'fx.set_phaser', enabled: session.tracks.fx.on });
+      function generateRandomTopLine() {
+        const prog = PROGRESSIONS[session.progId] || PROGRESSIONS.demo;
+        const notes = [];
+        const steps = [0, 2, 4, 6, 8, 10, 12, 14];
+        const count = 4 + Math.floor(Math.random() * 3);
+        const chosen = steps.sort(() => Math.random() - 0.5).slice(0, count).sort((a, b) => a - b);
+        for (const st of chosen) {
+          const deg = prog.scale[Math.floor(Math.random() * prog.scale.length)];
+          const oct = Math.random() > 0.35 ? 60 : 72;
+          const midi = Math.max(60, Math.min(81, oct + ((prog.rootPc + deg) % 12)));
+          notes.push({ step: st, midi, durSteps: st % 4 === 0 ? 3 : 2, beat: st % 4 === 0 ? '1/4' : '1/8', hz: Number(midiToFreq(midi).toFixed(1)) });
+        }
+        session.topLineNotes = notes;
+        return notes;
+      }
+
+      function cyclePatch(trackKey) {
+        const tr = session.tracks[trackKey];
+        if (!tr) return null;
+        tr.patch = tr.patches[(tr.patches.indexOf(tr.patch) + 1) % tr.patches.length];
+        tr.on = true;
+        return tr.patch;
+      }
+
+      function applyVolumePct(deltaOrAbs, isAbs) {
+        if (!masterGain || !audioCtx) return;
+        const cur = masterGain.gain.value;
+        const next = Math.max(0.18, Math.min(1.0, isAbs ? deltaOrAbs : cur + deltaOrAbs));
+        try { masterGain.gain.setTargetAtTime(next, audioCtx.currentTime, 0.05); } catch (_) {}
+        return Math.round(next * 100);
+      }
+
+      function handleCommand(raw, sourceEvent = 'voice.prompt') {
+        const text = String(raw || '').trim();
+        if (!text) return;
+        const low = normalizePt(text);
+        const hasAny = (re) => re.test(low);
+        const actions = [];
+        const matched = [];
+
+        const isMuteVerb = hasAny(/\b(tira|tirar|sem|remove|remover|desliga|desligar|muta|mutar|silencia|apaga|retira|corta|menos|para o|para a|tirem|tire|tirando)\b/);
+        const isSwapVerb = hasAny(/\b(troca|trocar|muda|mudar|altera|alterar|varia|diferente|outro|outra|novo|nova|substitui|modifica)\b/);
+        const isAddVerb  = hasAny(/\b(coloca|bota|poe|adiciona|ativa|liga|traz|quero|mais|volta|mete|joga|manda|entra|insere|aumenta|sobe)\b/);
+
+        // 1. Transport
+        if (hasAny(/\b(pausa|pause|stop|silencio|silencia tudo|para tudo|para a musica|parar tudo|pare)\b/) && !hasAny(/\b(tira|sem)\b/)) {
+          if (session.isPlaying) togglePlay();
+          actions.push({ action: 'session.transport', state: 'paused' });
+          matched.push('pausar');
+        } else if (hasAny(/\b(toca|play|continua|comeca|solta|tocar|retoma|inicia|vai|bora tocar)\b/) && !hasAny(/\b(troca|tira|mais)\b/)) {
+          if (!session.isPlaying) togglePlay();
+          actions.push({ action: 'session.transport', state: 'playing' });
+          matched.push('tocar');
         }
 
-        // Progression detection
-        if (/\b(dm7|re menor|f maj|fmaj|sol)\b/.test(low)) {
-          session.progId = 'demo';
-          actions.push({ action: 'compose.set_progression', chords: ['Dm7', 'Dm7', 'Fmaj7', 'G'] });
-        } else if (/\b(am7|la menor|do maior|cmaj|soul)\b/.test(low)) {
-          session.progId = 'soul';
-          actions.push({ action: 'compose.set_progression', chords: ['Am7', 'Dm7', 'G7', 'Cmaj7'] });
-        } else if (/\b(em7|mi menor|night)\b/.test(low)) {
-          session.progId = 'night';
-          actions.push({ action: 'compose.set_progression', chords: ['Em7', 'C', 'D', 'Bm7'] });
-        }
-
-        // Bass
-        if (/\b(tira|sem|remove|muta).*(baixo|bass)\b/.test(low)) {
-          session.tracks.bass.on = false;
-          actions.push({ action: 'track.mute', track: 'bass' });
-        } else if (/\b(baixo|bass)\b/.test(low)) {
-          session.tracks.bass.on = true;
-          if (/acid|acido|synth/.test(low)) session.tracks.bass.patch = 'acid';
-          else if (/oitav|disco|octave/.test(low)) session.tracks.bass.patch = 'octave';
-          else if (/deep|grave|sub/.test(low)) session.tracks.bass.patch = 'deep';
-          actions.push({ action: 'compose.generate_bassline', inst: session.tracks.bass.patch });
-        }
-
-        // Arpeggiator
-        if (/\b(tira|sem|remove|muta).*(arpej|arp)\b/.test(low)) {
-          session.tracks.arp.on = false;
-          actions.push({ action: 'track.mute', track: 'arp' });
-        } else if (/\b(arpej|arp|brilh|sparkl|cintil)\b/.test(low)) {
-          session.tracks.arp.on = true;
-          session.tracks.arp.patch = 'sparkle';
-          actions.push({ action: 'compose.add_arpeggiator', inst: 'fm_sparkle' });
-        }
-
-        // Drums
-        if (/\b(tira|sem|remove|muta).*(bateria|drum|batida|kick|bumbo)\b/.test(low)) {
-          session.tracks.drums.on = false;
-          actions.push({ action: 'track.mute', track: 'drums' });
-        } else if (/\b(bateria|drum|batida|kick|bumbo|4\/4|quatro por quatro)\b/.test(low)) {
-          session.tracks.drums.on = true;
-          if (/funk/.test(low)) session.tracks.drums.patch = 'funk';
-          else if (/minimal/.test(low)) session.tracks.drums.patch = 'minimal';
-          else session.tracks.drums.patch = '4on4';
-          actions.push({ action: 'compose.set_drums', pattern: session.tracks.drums.patch });
-        }
-
-        // Lead / Melody
-        if (/\b(tira|sem|remove|muta).*(melodia|lead|topline)\b/.test(low)) {
-          session.tracks.topLine.on = false;
-          actions.push({ action: 'track.mute', track: 'topLine' });
-        } else if (/\b(melodia|lead|topline|solo)\b/.test(low)) {
+        // 2. Surprise / Remix / Full Drop / Minimal / Reset
+        if (hasAny(/\b(surpreend|aleator|inventa|remixa|mistura|mixa|muda tudo|outra musica|nova musica|cria algo|faz algo|toca diferente)\b/)) {
+          const styles = ['disco', 'house', 'funk', 'techno'];
+          const progs = ['demo', 'soul', 'night'];
+          session.style = styles[Math.floor(Math.random() * styles.length)];
+          session.progId = progs[Math.floor(Math.random() * progs.length)];
+          session.bpm = [116, 120, 122, 124, 126, 128, 132][Math.floor(Math.random() * 7)];
+          getEl('bpmSlider').value = session.bpm;
+          cyclePatch('chords');
+          cyclePatch('bass');
+          cyclePatch('drums');
+          session.tracks.arp.on = Math.random() > 0.35;
+          session.tracks.fx.on = Math.random() > 0.5;
           session.tracks.topLine.on = true;
-          if (session.topLineNotes.length === 0) session.topLineNotes = DEFAULT_TOPLINE.map(n => ({ ...n }));
-          actions.push({ action: 'transcribe.vocal_melody', inst: 'lead_synth', track: 'topLine', notes: session.topLineNotes.length });
-        }
-
-        // Tempo
-        const bpmMatch = low.match(/\b(\d{2,3})\s*bpm\b/) || low.match(/\b(?:tempo|bpm)\s*(?:para|em)?\s*(\d{2,3})\b/);
-        if (bpmMatch) {
-          const val = Math.max(90, Math.min(140, parseInt(bpmMatch[1], 10)));
-          session.bpm = val;
-          getEl('bpmSlider').value = val;
-          actions.push({ action: 'compose.set_tempo', bpm: val });
-        } else if (/\b(mais rapido|acelera|sobe.*tempo|faster)\b/.test(low)) {
-          session.bpm = Math.min(140, session.bpm + 6);
-          getEl('bpmSlider').value = session.bpm;
-          actions.push({ action: 'compose.set_tempo', bpm: session.bpm });
-        } else if (/\b(mais devagar|desacelera|lento|slower)\b/.test(low)) {
-          session.bpm = Math.max(90, session.bpm - 6);
-          getEl('bpmSlider').value = session.bpm;
-          actions.push({ action: 'compose.set_tempo', bpm: session.bpm });
-        }
-
-        // Filter
-        if (/\b(abafa|fecha.*filtro|muffled|escuro)\b/.test(low)) {
-          session.filterPct = 42;
-          getEl('filterSlider').value = 42;
+          generateRandomTopLine();
+          session.filterPct = 85 + Math.floor(Math.random() * 15);
+          getEl('filterSlider').value = session.filterPct;
           applyFilter();
-          actions.push({ action: 'fx.set_filter', pct: 42 });
-        } else if (/\b(abre.*filtro|brilhante|aberto|open filter)\b/.test(low)) {
+          actions.push({ action: 'compose.remix', style: session.style, bpm: session.bpm, key: PROGRESSIONS[session.progId].key });
+          matched.push('remix');
+        } else if (hasAny(/\b(drop|explode|tudo|liga tudo|ativa tudo|completa|som cheio|no maximo|maximo)\b/) && !hasAny(/\b(para tudo|silencia tudo|muda tudo)\b/)) {
+          session.tracks.drums.on = true;
+          session.tracks.chords.on = true;
+          session.tracks.bass.on = true;
+          session.tracks.arp.on = true;
+          session.tracks.topLine.on = true;
+          if (session.topLineNotes.length === 0) generateRandomTopLine();
           session.filterPct = 100;
           getEl('filterSlider').value = 100;
           applyFilter();
-          actions.push({ action: 'fx.set_filter', pct: 100 });
+          actions.push({ action: 'arrange.full_drop', tracks: 5 });
+          matched.push('drop completo');
+        } else if (hasAny(/\b(breakdown|so clima|minimaliza|limpa|zera|reseta|recomeca|so teclado|esvazia)\b/)) {
+          session.tracks.drums.on = false;
+          session.tracks.bass.on = false;
+          session.tracks.arp.on = false;
+          session.tracks.topLine.on = false;
+          session.tracks.chords.on = true;
+          session.tracks.chords.patch = 'pad';
+          session.tracks.fx.on = true;
+          session.filterPct = 52;
+          getEl('filterSlider').value = 52;
+          applyFilter();
+          actions.push({ action: 'arrange.breakdown', mode: 'pad_only' });
+          matched.push('breakdown');
         }
 
+        // 3. Vibes, Genres & Artists (fuzzy / keyword mapping)
+        if (hasAny(/\b(disco|anos 70|anos 80|bee gees|chic|retro|vintage|dancante|pista|boate|saturday|febre)\b/)) {
+          session.style = 'disco';
+          session.tracks.chords.on = true;
+          session.tracks.chords.patch = 'disco';
+          session.tracks.bass.on = true;
+          session.tracks.bass.patch = 'octave';
+          session.bpm = Math.max(118, Math.min(126, session.bpm));
+          getEl('bpmSlider').value = session.bpm;
+          actions.push({ action: 'compose.set_style', style: 'disco' });
+          matched.push('disco');
+        } else if (hasAny(/\b(house|daft punk|daft|eletronic|eletronica|edm|balada|club|french|french touch|tech house|deep house)\b/)) {
+          session.style = 'house';
+          session.tracks.drums.on = true;
+          session.tracks.drums.patch = '4on4';
+          session.tracks.chords.on = true;
+          session.tracks.fx.on = hasAny(/daft|french/);
+          if (hasAny(/deep/)) {
+            session.tracks.chords.patch = 'pad';
+            session.tracks.bass.patch = 'deep';
+            session.filterPct = 65;
+            getEl('filterSlider').value = 65;
+            applyFilter();
+          } else {
+            session.tracks.bass.patch = 'acid';
+            session.filterPct = 100;
+            getEl('filterSlider').value = 100;
+            applyFilter();
+          }
+          actions.push({ action: 'compose.set_style', style: 'house' });
+          matched.push(hasAny(/daft/) ? 'house (daft)' : 'house');
+        } else if (hasAny(/\b(funk|groove|swing|suingue|soul|r&b|rnb|black|charme|groovy)\b/)) {
+          session.style = 'funk';
+          session.tracks.drums.on = true;
+          session.tracks.drums.patch = 'funk';
+          session.tracks.bass.on = true;
+          session.tracks.bass.patch = 'octave';
+          session.progId = 'soul';
+          actions.push({ action: 'compose.set_style', style: 'funk' });
+          matched.push('funk/groove');
+        } else if (hasAny(/\b(techno|tecno|rave|industrial|minimal|dark|sombrio|pesado|agressivo|hardcore|berlin)\b/)) {
+          session.style = 'techno';
+          session.tracks.drums.on = true;
+          session.tracks.drums.patch = hasAny(/minimal/) ? 'minimal' : '4on4';
+          session.tracks.bass.on = true;
+          session.tracks.bass.patch = 'acid';
+          session.bpm = Math.max(128, session.bpm);
+          getEl('bpmSlider').value = session.bpm;
+          session.progId = 'night';
+          actions.push({ action: 'compose.set_style', style: 'techno' });
+          matched.push('techno');
+        } else if (hasAny(/\b(synthwave|synth|cyberpunk|futurista|neon|espacial|vaporwave|outrun|blade)\b/)) {
+          session.style = 'disco';
+          session.progId = 'night';
+          session.tracks.chords.on = true;
+          session.tracks.chords.patch = 'pad';
+          session.tracks.arp.on = true;
+          session.tracks.arp.patch = 'sparkle';
+          session.tracks.fx.on = true;
+          actions.push({ action: 'compose.set_vibe', vibe: 'synthwave' });
+          matched.push('synthwave');
+        } else if (hasAny(/\b(lofi|lo-fi|chill|calmo|calma|relax|tranquil|suave|ambiente|estudo|triste|melancol|dormir|cafe|bossa|jazz)\b/)) {
+          session.style = 'funk';
+          session.bpm = Math.min(104, session.bpm);
+          getEl('bpmSlider').value = session.bpm;
+          session.tracks.chords.on = true;
+          session.tracks.chords.patch = hasAny(/jazz|bossa|cafe/) ? 'piano' : 'pad';
+          session.tracks.drums.patch = 'minimal';
+          session.tracks.arp.on = false;
+          session.filterPct = 55;
+          getEl('filterSlider').value = 55;
+          applyFilter();
+          actions.push({ action: 'compose.set_vibe', vibe: 'chill/lofi' });
+          matched.push('chill/lofi');
+        } else if (hasAny(/\b(animad|feliz|alegre|energia|energetic|festa|agita|pra cima|empolg|upbeat|pop|rock)\b/)) {
+          session.bpm = Math.min(134, Math.max(124, session.bpm + 4));
+          getEl('bpmSlider').value = session.bpm;
+          session.tracks.drums.on = true;
+          session.tracks.arp.on = true;
+          session.tracks.chords.on = true;
+          session.filterPct = 100;
+          getEl('filterSlider').value = 100;
+          applyFilter();
+          actions.push({ action: 'compose.set_vibe', vibe: 'energia' });
+          matched.push('energia');
+        }
+
+        // 4. Chords / Keys / Patches (with STT typos & synonyms)
+        const mentionsChords = hasAny(/\b(acorde|acordes|chord|chords|harmonia|harmony|teclado|keys|synth|sintetizador|base|fundo)\b/);
+        const mentionsOrgan  = hasAny(/\b(orgao|organ|hammond|igreja|b3)\b/);
+        const mentionsPiano  = hasAny(/\b(piano|rhodes|ep|tecladinho|eletrico)\b/);
+        const mentionsPad    = hasAny(/\b(pad|atmosfera|atmosferico|cama|nuvem|cordas|strings|violino)\b/);
+        if (isMuteVerb && (mentionsChords || mentionsOrgan || mentionsPiano || mentionsPad)) {
+          session.tracks.chords.on = false;
+          actions.push({ action: 'track.mute', track: 'chords' });
+          matched.push('sem acordes');
+        } else if (mentionsOrgan) {
+          session.tracks.chords.on = true;
+          session.tracks.chords.patch = 'organ';
+          if (hasAny(/phaser|feizer|fazer|fraser|efeito|espacial/)) session.tracks.fx.on = true;
+          actions.push({ action: 'synth.set_patch', track: 'chords', patch: 'organ', phaser: session.tracks.fx.on });
+          matched.push('órgão');
+        } else if (mentionsPiano) {
+          session.tracks.chords.on = true;
+          session.tracks.chords.patch = 'piano';
+          actions.push({ action: 'synth.set_patch', track: 'chords', patch: 'piano' });
+          matched.push('piano');
+        } else if (mentionsPad) {
+          session.tracks.chords.on = true;
+          session.tracks.chords.patch = 'pad';
+          actions.push({ action: 'synth.set_patch', track: 'chords', patch: 'pad' });
+          matched.push('pad');
+        } else if (mentionsChords) {
+          if (isSwapVerb) {
+            const p = cyclePatch('chords');
+            actions.push({ action: 'synth.cycle_patch', track: 'chords', patch: p });
+            matched.push(`acordes:${p}`);
+          } else {
+            session.tracks.chords.on = true;
+            if (hasAny(/disco/)) session.tracks.chords.patch = 'disco';
+            actions.push({ action: 'compose.generate_harmony', inst: session.tracks.chords.patch });
+            matched.push('acordes');
+          }
+        }
+
+        // 5. FX / Phaser (includes common PT-BR STT mishearings like "feizer", "fazer", "fraser")
+        if (hasAny(/\b(phaser|feizer|fraser|flanger|chorus|modula|psicodel|girando|efeito)\b/) && !actions.some(a => a.phaser)) {
+          session.tracks.fx.on = !isMuteVerb && !hasAny(/\b(limpo|seco|normal|desliga)\b/);
+          actions.push({ action: 'fx.set_phaser', enabled: session.tracks.fx.on });
+          matched.push(session.tracks.fx.on ? 'phaser ON' : 'phaser OFF');
+        } else if (hasAny(/\b(limpo|seco|dry|sem efeito)\b/)) {
+          session.tracks.fx.on = false;
+          actions.push({ action: 'fx.set_phaser', enabled: false });
+          matched.push('sem efeito');
+        }
+
+        // 6. Progression / Key / Mood swap
+        if (hasAny(/\b(dm7|re menor|f maj|fmaj|fmaj7|sol maior|original|padrao)\b/)) {
+          session.progId = 'demo';
+          actions.push({ action: 'compose.set_progression', chords: ['Dm7', 'Dm7', 'Fmaj7', 'G'] });
+          matched.push('Dm7→Fmaj7→G');
+        } else if (hasAny(/\b(am7|la menor|do maior|cmaj|soul|alegre)\b/)) {
+          session.progId = 'soul';
+          actions.push({ action: 'compose.set_progression', chords: ['Am7', 'Dm7', 'G7', 'Cmaj7'] });
+          matched.push('Am7→Dm7→G7→Cmaj7');
+        } else if (hasAny(/\b(em7|mi menor|night|noturn)\b/)) {
+          session.progId = 'night';
+          actions.push({ action: 'compose.set_progression', chords: ['Em7', 'C', 'D', 'Bm7'] });
+          matched.push('Em7→C→D→Bm7');
+        } else if (isSwapVerb && hasAny(/\b(nota|notas|tom|tons|progressao|escala|acorde|harmonia)\b/)) {
+          const order = ['demo', 'soul', 'night'];
+          session.progId = order[(order.indexOf(session.progId) + 1) % order.length];
+          const p = PROGRESSIONS[session.progId];
+          actions.push({ action: 'compose.set_progression', key: p.key, chords: p.chords.map(c => c.name) });
+          matched.push(p.key);
+        }
+
+        // 7. Bass
+        const mentionsBass = hasAny(/\b(baixo|baixao|bass|beis|bes|graves|grave|sub|contrabaixo|bassline|linha de baixo)\b/);
+        if (isMuteVerb && mentionsBass) {
+          session.tracks.bass.on = false;
+          actions.push({ action: 'track.mute', track: 'bass' });
+          matched.push('sem baixo');
+        } else if (mentionsBass) {
+          session.tracks.bass.on = true;
+          if (hasAny(/acid|acido|squelch|303|rasgad|agressiv/)) session.tracks.bass.patch = 'acid';
+          else if (hasAny(/oitav|octave|disco|puland|saltit/)) session.tracks.bass.patch = 'octave';
+          else if (hasAny(/deep|sub|fund|gordo|cheio|suave|redond/)) session.tracks.bass.patch = 'deep';
+          else if (isSwapVerb) cyclePatch('bass');
+          actions.push({ action: 'compose.generate_bassline', inst: session.tracks.bass.patch });
+          matched.push(`baixo:${session.tracks.bass.patch}`);
+        }
+
+        // 8. Arpeggiator
+        const mentionsArp = hasAny(/\b(arpej|arpegg|arp|brilh|sparkl|cintil|cristal|estrel|bolha|pipoc|sequenc)\b/);
+        if (isMuteVerb && mentionsArp) {
+          session.tracks.arp.on = false;
+          actions.push({ action: 'track.mute', track: 'arp' });
+          matched.push('sem arp');
+        } else if (mentionsArp) {
+          session.tracks.arp.on = true;
+          if (isSwapVerb) cyclePatch('arp');
+          else session.tracks.arp.patch = hasAny(/pulse|pulso/) ? 'pulse' : 'sparkle';
+          actions.push({ action: 'compose.add_arpeggiator', inst: session.tracks.arp.patch });
+          matched.push(`arp:${session.tracks.arp.patch}`);
+        }
+
+        // 9. Drums
+        const mentionsDrums = hasAny(/\b(bateria|batera|drum|drums|batida|beat|biat|kick|kiki|bumbo|caixa|prato|chimbal|hihat|ritmo|percuss|tambor|tum tum|4\/4|quatro por quatro)\b/);
+        if (isMuteVerb && mentionsDrums) {
+          session.tracks.drums.on = false;
+          actions.push({ action: 'track.mute', track: 'drums' });
+          matched.push('sem bateria');
+        } else if (mentionsDrums) {
+          session.tracks.drums.on = true;
+          if (hasAny(/funk|quebrad|swing|groove/)) session.tracks.drums.patch = 'funk';
+          else if (hasAny(/minimal|seco|leve|simples|suave/)) session.tracks.drums.patch = 'minimal';
+          else if (hasAny(/4\/4|quatro|reto|disco|house|forte|pesad/)) session.tracks.drums.patch = '4on4';
+          else if (isSwapVerb) cyclePatch('drums');
+          actions.push({ action: 'compose.set_drums', pattern: session.tracks.drums.patch });
+          matched.push(`bateria:${session.tracks.drums.patch}`);
+        }
+
+        // 10. Lead / Melody
+        const mentionsLead = hasAny(/\b(melodia|lead|topline|solo|canto|flauta|assobio|sino|bell|riff|tema|cantar|voz principal)\b/);
+        if (isMuteVerb && mentionsLead) {
+          session.tracks.topLine.on = false;
+          actions.push({ action: 'track.mute', track: 'topLine' });
+          matched.push('sem melodia');
+        } else if (mentionsLead) {
+          session.tracks.topLine.on = true;
+          if (hasAny(/sino|bell|cristal/)) session.tracks.topLine.patch = 'bell';
+          if (isSwapVerb || hasAny(/nova|outra|inventa|gera|cria/) || session.topLineNotes.length === 0) {
+            generateRandomTopLine();
+            matched.push('nova melodia');
+          } else {
+            matched.push('melodia');
+          }
+          actions.push({ action: 'transcribe.vocal_melody', inst: session.tracks.topLine.patch, track: 'topLine', notes: session.topLineNotes.length });
+        }
+
+        // 11. Tempo / BPM (digits, spoken PT-BR numbers, relative phrases)
+        const bpmVal = parseSpokenBpm(low);
+        if (bpmVal !== null) {
+          session.bpm = bpmVal;
+          getEl('bpmSlider').value = bpmVal;
+          actions.push({ action: 'compose.set_tempo', bpm: bpmVal });
+          matched.push(`${bpmVal} BPM`);
+        } else if (hasAny(/\b(mais rapido|acelera|apressa|corre|sobe.*tempo|aumenta.*tempo|aumenta.*bpm|sobe.*bpm|faster|speed up|rapido)\b/)) {
+          session.bpm = Math.min(145, session.bpm + 6);
+          getEl('bpmSlider').value = session.bpm;
+          actions.push({ action: 'compose.set_tempo', bpm: session.bpm });
+          matched.push(`+${6} → ${session.bpm} BPM`);
+        } else if (hasAny(/\b(mais devagar|desacelera|lento|devagar|diminui.*tempo|diminui.*bpm|baixa.*bpm|abaixa.*bpm|reduz.*tempo|slower|slow down)\b/)) {
+          session.bpm = Math.max(85, session.bpm - 6);
+          getEl('bpmSlider').value = session.bpm;
+          actions.push({ action: 'compose.set_tempo', bpm: session.bpm });
+          matched.push(`-6 → ${session.bpm} BPM`);
+        }
+
+        // 12. Filter / Brightness / Tone
+        if (hasAny(/\b(abafa|abafad|fecha.*filtro|muffled|escuro|submers|debaixo dagua|mais fechado|menos brilho|menos agudo)\b/)) {
+          session.filterPct = Math.max(22, session.filterPct - 35);
+          getEl('filterSlider').value = session.filterPct;
+          applyFilter();
+          actions.push({ action: 'fx.set_filter', pct: session.filterPct });
+          matched.push(`filtro ${session.filterPct}%`);
+        } else if (hasAny(/\b(abre.*filtro|mais agudo|mais claro|aberto|open filter|limpa o som|mais brilho|destapa)\b/)) {
+          session.filterPct = Math.min(100, session.filterPct + 35);
+          getEl('filterSlider').value = session.filterPct;
+          applyFilter();
+          actions.push({ action: 'fx.set_filter', pct: session.filterPct });
+          matched.push(`filtro ${session.filterPct}%`);
+        }
+
+        // 13. Master Volume
+        if (hasAny(/\b(mais alto|aumenta o som|aumenta volume|sobe volume|mais forte|louder)\b/)) {
+          const pct = applyVolumePct(0.16, false);
+          if (pct) { actions.push({ action: 'mixer.volume', pct }); matched.push(`vol ${pct}%`); }
+        } else if (hasAny(/\b(mais baixo|abaixa|diminui o som|diminui volume|baixa volume|quieter|softer)\b/)) {
+          const pct = applyVolumePct(-0.16, false);
+          if (pct) { actions.push({ action: 'mixer.volume', pct }); matched.push(`vol ${pct}%`); }
+        }
+
+        // 14. Generic fallback if user clearly asked to change something ("troca", "muda", "mais", "adiciona")
+        if (actions.length === 0 && isSwapVerb) {
+          const p = cyclePatch('chords');
+          actions.push({ action: 'synth.cycle_patch', track: 'chords', patch: p });
+          matched.push(`acordes → ${p}`);
+        } else if (actions.length === 0 && hasAny(/\b(som|musica|barulho|instrumento)\b/) && isAddVerb) {
+          session.tracks.arp.on = true;
+          session.tracks.chords.on = true;
+          actions.push({ action: 'compose.add_arpeggiator', inst: session.tracks.arp.patch });
+          matched.push('arpejador');
+        }
+
+        const line = getEl('lastIntentLine');
         if (actions.length === 0) {
-          // Casual chatter logged just like Google's disco demo!
-          logEvent(sourceEvent, text, { intent: null, note: 'conversa (sem alteração nas faixas)' });
-          const line = getEl('lastIntentLine');
-          line.textContent = `// chatter registrado: "${text}" (áudio mantido)`;
+          // Casual chatter logged just like Google's disco demo, with clear hint
+          logEvent(sourceEvent, text, { intent: null, note: 'sem palavra-chave musical (áudio mantido)' });
+          line.textContent = `Ouvi "${text}" — tente: "house", "órgão", "tira baixo", "mais rápido", "abafa", "remix"`;
           line.classList.remove('hidden');
         } else {
           for (const a of actions) logEvent(sourceEvent, text, a);
-          const line = getEl('lastIntentLine');
-          line.textContent = `→ ${actions.map(a => a.action).join(' + ')}`;
+          line.textContent = `✓ Entendi [${matched.join(' · ')}] → ${actions.map(a => a.action).join(' + ')}`;
           line.classList.remove('hidden');
           if (!session.isPlaying) {
-            // Auto-note in UI without violating iOS gesture rules
-            setStatus(`Atualizado! Toque em Tocar para ouvir (${session.bpm} BPM)`, 'idle');
+            setStatus(`Atualizado (${matched.join(', ')})! Toque em Tocar`, 'idle');
+          } else {
+            setStatus(`✓ ${matched.join(' · ')}`, 'playing');
           }
           renderAllUI();
         }
